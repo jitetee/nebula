@@ -70,6 +70,8 @@ cmd::weather() {
 }
 
 cmd::sysinfo() {
+  if [[ ${1:-} == --text ]]; then shift
+  elif [[ -t 1 ]] && declare -F gui::mode >/dev/null && [[ $(gui::mode) == gui ]] && command -v python3 >/dev/null 2>&1; then cmd::monitor; return; fi
   if command -v neofetch >/dev/null 2>&1; then
     neofetch
   else

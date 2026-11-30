@@ -1,0 +1,16 @@
+name: full-suite
+# The slow, thorough tests (every GUI app and dev plugin in a pseudo-terminal, against mock GitHub/Firebase/AI).
+# Not run on every push. Start it by hand: GitHub > Actions > full-suite > Run workflow.
+on:
+  workflow_dispatch:
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GUI apps and dev plugins
+        run: |
+          pip install -q pyte
+          python3 tools/test_gui.py
+      - name: core tests
+        run: bash tools/test-core.sh

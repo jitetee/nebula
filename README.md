@@ -6,7 +6,7 @@
 
 ### The AI-powered terminal helper for Termux
 
-[![Version](https://img.shields.io/badge/version-0.10.0-8A2BE2)](docs/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.11.0-8A2BE2)](docs/CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Termux%20(Android%207%2B)-3DDC84)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -81,6 +81,8 @@ nebula install yt-dlp -v     nebula install log          nebula uninstall cmatri
 ![Nebula nvim](docs/screenshots/cli-nv-code.png)
 
 **Apps with a real UI (mouse/touch + keyboard):** `gui` is a tile home screen; `files` is a Windows-Explorer-style file manager with Trash, search and zip; `monitor` shows CPU, memory, storage, battery, network and processes live; `player` plays your music with a seek bar and queue; `svn <link>` saves video or audio from YouTube, TikTok, Instagram and more in guided steps (video/audio, quality, folder).
+
+**Jarvis, the voice agent:** `jarvis` shows an animated face (monitor between two tape reels: blinks, scans while thinking, mouth moves while speaking) and does things for you: edit, search, rename, move and trash files, run phone commands, open apps. It speaks with your Nebula voice, listens with Termux:API, shows every step it takes, and asks before anything risky (deleting only ever moves to the recoverable Trash). Type `:battery` or press `:` in any GUI to run a command directly. `backdrop` puts ASCII art (robot, planet, nebula, eye) behind the GUIs; `ui gui|shell` chooses whether Nebula opens on the GUI home screen (default) or the classic prompt.
 
 **For developers:** `repo` (GitHub: create, edit, make public/private, archive, delete with a typed-name safety, branches, PRs, issues), `gitx` (interactive git with an advisor, secret detection, safe merge check and force-push), `fire` (Firebase: login check, what changed, guarded deploy of hosting, functions and rules), `accounts` (every login at a glance), `project` (ask your repo: what next, review, merge?, deploy?). Ideas for more: `docs/UI_IDEAS.md`.
 

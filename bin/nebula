@@ -308,6 +308,8 @@ main() {
       --no-voice)   export NEBULA_VOICE=0; shift ;;
       --no-sounds)  export NEBULA_SOUNDS=0; shift ;;
       --no-auth)    export NEBULA_NO_AUTH=1; shift ;;
+      --shell)      export NEBULA_UI=shell; shift ;;
+      --gui)        export NEBULA_UI=gui; shift ;;
       *)            passthrough+=("$@"); break ;;
     esac
   done
@@ -356,6 +358,7 @@ main() {
   nebula::boot_sequence
   [[ ${NEBULA_NO_AUTH:-0} -eq 1 || -f "$NEBULA_CFG/no-lock" ]] || auth::login || exit 1
   nebula::post_login
+  gui::home          # the GUI launcher is the front door (set `ui shell` for the classic prompt); leaving it lands in the shell below
   nebula::repl
 }
 

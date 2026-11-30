@@ -490,6 +490,7 @@ class Files(tui.App):
     def draw(self, ui):
         H, W = ui.h, ui.w
         self.layout = {}
+        ui.backdrop(4, H - 2)
         narrow = W < 72
         side_w = 0 if narrow else 17
         det_w = 0 if W < 112 else 34

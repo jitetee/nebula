@@ -437,6 +437,7 @@ class Wizard(tui.App):
     # ── drawing ──
     def draw(self, ui):
         W, H = ui.w, ui.h
+        ui.backdrop(10, H - 2)
         ui.text(0, 0, " " * W, "bar"); ui.text(0, 1, ICO("download") + "  Save media", "bar")
         # step header
         ui.fill(1, 0, 1, W, "panel")

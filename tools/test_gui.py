@@ -76,6 +76,17 @@ def seen(s, text, secs=6):
     return text in s.text()
 
 
+def idle(s, secs=15):
+    """Wait until Jarvis is not working on a request (so the next one is not ignored)."""
+    end = time.time() + secs
+    while time.time() < end:
+        s.pump(0.3)
+        t = s.text()
+        if "Thinking" not in t and "Working" not in t and "wants to act" not in t:
+            return True
+    return False
+
+
 def base_env(extra=None):
     e = dict(NEBULA_CFG=os.path.join(T, "cfg"), NEBULA_HOME=H, HOME=os.path.join(T, "home"), PYTHONPATH=":".join([os.path.join(H, "lib"), os.path.join(H, "apps/gui")] + [os.path.join(H, "plugins", p) for p in ("repo", "gitx", "fire", "accounts", "project")]),
              GIT_AUTHOR_NAME="T", GIT_AUTHOR_EMAIL="t@x", GIT_COMMITTER_NAME="T", GIT_COMMITTER_EMAIL="t@x")
@@ -110,7 +121,7 @@ try:
 
     section("Launcher")
     s = Session([PY, "-m", "nebula_gui.launcher"], cols=56, rows=26, env=env)
-    ok("tiles", seen(s, "Files") and seen(s, "Save media") and seen(s, "GitHub") and seen(s, "Firebase")); s.keys("q"); ok("q quits", gone(s)); s.close()
+    ok("tiles", seen(s, "Files") and seen(s, "Download") and seen(s, "GitHub") and seen(s, "Firebase") and seen(s, "Shell")); s.keys("q"); ok("q quits", gone(s)); s.close()
 
     if shutil.which("mpv"):
         section("Player")
@@ -199,6 +210,56 @@ try:
     rc, o = run("project", "next", cwd=pj, env_=fe); ok("project next answers via the AI backend", rc == 0 and "MOCK" in o)
     s = Session([PY, os.path.join(H, "plugins/fire/fire.py")], cols=70, rows=24, env=dict(os.environ, **fe), cwd=pj, wait=2.5)
     ok("fire dashboard", seen(s, "Firebase") and seen(s, "WHAT TO DEPLOY")); s.keys("q"); s.close()
+
+    section("Face, Jarvis, backdrop, GUI-first")
+    sys.path.insert(0, os.path.join(H, "lib"))
+    from nebula_core import face as nface, art as nart
+    okf = True
+    for st_ in ("idle", "listening", "thinking", "talking", "happy", "error"):
+        for tt in (0.0, 0.7, 1.9, 4.25):
+            for comp, w_ in ((False, nface.WIDTH_FULL), (True, nface.WIDTH_COMPACT)):
+                rows_ = nface.render(st_, tt, comp)
+                okf = okf and len(rows_) == nface.HEIGHT and all(sum(len(x) for x, _ in r) == w_ for r in rows_)
+    ok("face frames are always the same size (6 states x 2 layouts)", okf)
+    ok("four backdrops exist", sorted(nart.names()) == ["eye", "nebula", "planet", "robot"])
+    work = os.path.join(T, "jw"); os.makedirs(work)
+    je = base_env({"NEBULA_TTS_CMD": "sh -c 'sleep 3' _", "NEBULA_STT_CMD": "echo hello by voice", "NEBULA_NO_AUTH": "1", "NEBULA_VOICE": "1"})
+    s = Session([PY, "-m", "nebula_gui.jarvis"], cols=60, rows=34, env=je, cwd=work, wait=2.0)
+    ok("face and greeting", seen(s, "╭──────") and seen(s, "Nebula is online"))
+    ok("speaks (status shows Speaking)", seen(s, "Speaking"))
+    s.keys("t"); s.keys("hello there"); s.keys("\r"); ok("typed request is answered", seen(s, "MOCK: hello there", 12))
+    s.keys("v"); ok("voice request is answered", seen(s, "MOCK: hello by voice", 12))
+    src, dst = os.path.join(work, "notes.txt"), os.path.join(work, "ideas.txt")
+    open(src, "w").write("x")
+    s.keys("t"); s.keys("RENAME_DEMO %s %s" % (src, dst)); s.keys("\r")
+    ok("asks before renaming", seen(s, "wants to act", 12))
+    s.keys("y"); ok("renamed after approval", until(lambda: os.path.exists(dst) and not os.path.exists(src), 10)); ok("final answer shown", seen(s, "All done", 12)); idle(s)
+    dst2 = os.path.join(work, "never.txt")
+    s.keys("t"); s.keys("RENAME_DEMO %s %s" % (dst, dst2)); s.keys("\r"); seen(s, "wants to act", 12); s.keys("n"); idle(s)
+    ok("denied: nothing changes", os.path.exists(dst) and not os.path.exists(dst2))
+    s.keys("t"); s.keys("TRASH_DEMO %s" % dst); s.keys("\r"); seen(s, "wants to act", 12); s.keys("y")
+    ok("trash is recoverable", until(lambda: not os.path.exists(dst) and any(f.endswith(".info") for f in os.listdir(os.path.join(T, "cfg", "trash"))), 10)); idle(s)
+    s.keys("t"); s.keys("OPEN_DEMO monitor"); s.keys("\r"); seen(s, "wants to act", 12); s.keys("y")
+    ok("open_app launches a full-screen app", seen(s, "Overview", 15)); s.keys("q")
+    ok("back in Jarvis afterwards", seen(s, "Ready", 10) or seen(s, "Speaking", 3))
+    s.keys("q"); ok("q quits", gone(s, 8)); s.close()
+    one = subprocess.run([PY, "-m", "nebula_gui.jarvis", "hello from the terminal"], env=dict(os.environ, **je), capture_output=True, text=True, timeout=60)
+    ok("one-shot jarvis \"text\"", one.returncode == 0 and "MOCK" in one.stdout)
+    ar = subprocess.run([PY, "-m", "nebula_gui.backdrop", "robot"], env=dict(os.environ, **base_env()), capture_output=True, text=True)
+    ok("backdrop robot is saved", ar.returncode == 0 and open(os.path.join(T, "cfg", "backdrop")).read().strip() == "robot")
+    b = Session([PY, "-m", "nebula_gui.backdrop"], cols=80, rows=26, env=base_env(), wait=1.5)
+    ok("picker lists art with a preview", seen(b, "planet") and seen(b, "◉")); b.keys("q"); b.close()
+    l = Session([PY, "-m", "nebula_gui.launcher"], cols=56, rows=40, env=base_env({"NEBULA_BACKDROP": "robot"}), wait=1.5)
+    ok("launcher shows Jarvis and the backdrop art", seen(l, "Jarvis") and seen(l, "░░░░░")); l.keys("q"); l.close()
+    g = Session(["bash", os.path.join(H, "bin", "nebula")], cols=60, rows=34, env=base_env({"NEBULA_NO_AUTH": "1", "NEBULA_VOICE": "0", "NEBULA_SOUNDS": "0"}), wait=3.0)
+    ok("opening Nebula shows the GUI home screen first", seen(g, "Jarvis", 40) and seen(g, "Download"))
+    g.keys("s"); ok("s drops into the classic shell", until(lambda: "Download" not in g.text(), 15) and g.alive()); g.close()
+    g = Session(["bash", os.path.join(H, "bin", "nebula")], cols=60, rows=34, env=base_env({"NEBULA_NO_AUTH": "1", "NEBULA_VOICE": "0", "NEBULA_SOUNDS": "0", "NEBULA_UI": "shell"}), wait=3.0)
+    ok("NEBULA_UI=shell skips the GUI", until(lambda: g.alive(), 5) and "Download" not in g.text()); g.close()
+    g = Session(["bash", os.path.join(H, "bin", "nebula"), "sysinfo"], cols=64, rows=26, env=base_env({"NEBULA_NO_AUTH": "1"}), wait=2.0)
+    ok("sysinfo opens the Monitor GUI by default", seen(g, "Overview", 15)); g.keys("q"); g.close()
+    txt = subprocess.run(["bash", os.path.join(H, "bin", "nebula"), "sysinfo", "--text"], env=dict(os.environ, **base_env({"NEBULA_NO_AUTH": "1"})), capture_output=True, text=True, timeout=60)
+    ok("sysinfo --text keeps the classic output", txt.returncode == 0 and "Shell" in txt.stdout)
 finally:
     for p in procs:
         p.terminate()

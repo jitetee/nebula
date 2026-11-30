@@ -13,7 +13,10 @@ import urllib.request
 from . import store
 
 READ_ONLY = {"read_file", "list_dir", "search", "glob", "http_get", "skill_list", "skill_get", "summarize_text"}
-WRITE_OR_EXEC = {"write_file", "edit_file", "apply_patch", "mkdir", "delete_path", "bash", "run_code", "git"}
+WRITE_OR_EXEC = {"write_file", "edit_file", "apply_patch", "mkdir", "delete_path", "bash", "run_code", "git", "trash_path", "move_path", "nebula", "open_app"}
+# Nebula commands that only read or show things (no confirmation needed)
+NEBULA_SAFE = {"about", "help", "battery", "ip", "weather", "sysinfo", "news", "joke", "fact", "define", "crypto", "calc", "notes", "check", "doctor", "apps", "bible", "history"}
+HOOKS = {}   # a GUI (like Jarvis) can register "open_app" here to open full-screen apps itself
 MAX_OUTPUT = 200_000
 BASH_TIMEOUT = 30
 GIT_TIMEOUT = 60
@@ -70,6 +73,9 @@ def is_read_only_call(name, args):
     if name == "git":
         a = (args or {}).get("args") or []
         return bool(a) and a[0] not in MUTATING["git"]
+    if name == "nebula":
+        a = (args or {}).get("args") or []
+        return bool(a) and a[0] in NEBULA_SAFE
     return False
 
 
@@ -99,6 +105,13 @@ TOOL_SCHEMAS = [
      "parameters": _s(path=_str(), old_string=_str(), new_string=_str(), replace_all={"type": "boolean", "default": False, "_opt": True})},
     {"name": "mkdir", "description": "Create a directory (recursive).", "parameters": _s(path=_str())},
     {"name": "delete_path", "description": "Delete a file or directory (recursive).", "parameters": _s(path=_str())},
+    {"name": "trash_path", "description": "Move a file or folder to the Nebula Trash, where the user can restore it. Always prefer this over delete_path.", "parameters": _s(path=_str())},
+    {"name": "move_path", "description": "Rename or move a file or folder (src to dst). Refuses to overwrite an existing dst unless overwrite=true.",
+     "parameters": {"type": "object", "properties": {"src": {"type": "string"}, "dst": {"type": "string"}, "overwrite": {"type": "boolean"}}, "required": ["src", "dst"]}},
+    {"name": "nebula", "description": "Run a Nebula command and return its output, e.g. args=[\"battery\"], [\"weather\",\"nairobi\"], [\"ip\"], [\"svn\",\"<link>\",\"-a\"], [\"ai\",\"status\"]. Not for full-screen apps: use open_app.",
+     "parameters": {"type": "object", "properties": {"args": {"type": "array", "items": {"type": "string"}}}, "required": ["args"]}},
+    {"name": "open_app", "description": "Open a full-screen Nebula app for the user: files, monitor, player, svn, gui, repo, gitx, fire, accounts, project. Optional args (a folder, a link).",
+     "parameters": {"type": "object", "properties": {"name": {"type": "string"}, "args": {"type": "string"}}, "required": ["name"]}},
     {"name": "bash", "description": "Run a shell command. Returns combined stdout+stderr and exit code.",
      "parameters": _s(command=_str(), cwd=_str("Working directory; defaults to current.", _opt=True), timeout_ms={"type": "integer", "default": 60000, "_opt": True})},
     {"name": "run_code", "description": "Execute a snippet in a chosen language. Supported: python, bash, sh (node if installed).",
@@ -116,6 +129,11 @@ TOOL_SCHEMAS = [
     {"name": "skill_list", "description": "List available skills.", "parameters": {"type": "object", "properties": {}}},
     {"name": "skill_get", "description": "Load a skill by name.", "parameters": _s(name=_str())},
 ]
+
+
+def shlex_split(s):
+    import shlex
+    return shlex.split(s)
 
 
 def _abs(p):
@@ -251,6 +269,51 @@ def execute(name, args, cfg=None):
         elif os.path.lexists(p):
             os.remove(p)
         return "deleted " + p
+    if name == "trash_path":
+        p = _abs(a["path"])
+        if not os.path.lexists(p):
+            raise ValueError("not found: " + p)
+        try:
+            from nebula_core import paths as _np
+            base = os.path.join(_np.cfg(), "trash")
+        except Exception:
+            base = os.path.expanduser("~/.nebula-trash")
+        os.makedirs(base, exist_ok=True)
+        import uuid, time as _t
+        tid = uuid.uuid4().hex[:12]
+        shutil.move(p, os.path.join(base, tid))
+        with open(os.path.join(base, tid + ".info"), "w", encoding="utf-8") as fh:
+            json.dump({"orig": p, "when": _t.time()}, fh)
+        return "moved to Trash: %s (restore it in Files, press t)" % p
+    if name == "move_path":
+        s_, d_ = _abs(a["src"]), _abs(a["dst"])
+        if not os.path.lexists(s_):
+            raise ValueError("not found: " + s_)
+        if os.path.isdir(d_) and not os.path.isdir(s_):
+            d_ = os.path.join(d_, os.path.basename(s_))
+        if os.path.lexists(d_) and not a.get("overwrite"):
+            raise ValueError("%s already exists (use overwrite=true to replace it)" % d_)
+        os.makedirs(os.path.dirname(d_) or ".", exist_ok=True)
+        shutil.move(s_, d_)
+        return "moved %s -> %s" % (s_, d_)
+    if name == "nebula":
+        args = [str(x) for x in (a.get("args") or [])]
+        home = os.environ.get("NEBULA_HOME") or os.path.expanduser("~/nebula")
+        env = dict(os.environ, NEBULA_NO_AUTH="1", NEBULA_VOICE="0", NEBULA_SOUNDS="0", NO_COLOR="1")
+        r = subprocess.run(["bash", os.path.join(home, "bin", "nebula")] + args, capture_output=True, text=True, timeout=90, env=env, stdin=subprocess.DEVNULL)
+        out = ((r.stdout or "") + (r.stderr or "")).strip()
+        return (out[:6000] or "(no output)") + ("" if r.returncode == 0 else "\n[exit %d]" % r.returncode)
+    if name == "open_app":
+        app = (a.get("name") or "").strip()
+        if app not in ("files", "monitor", "player", "svn", "gui", "repo", "gitx", "fire", "accounts", "project", "jarvis", "backdrop"):
+            raise ValueError("unknown app: %s" % app)
+        hook = HOOKS.get("open_app")
+        if hook:
+            hook(app, a.get("args") or "")
+            return "opening %s for the user" % app
+        home = os.environ.get("NEBULA_HOME") or os.path.expanduser("~/nebula")
+        subprocess.call(["bash", os.path.join(home, "bin", "nebula"), app] + shlex_split(a.get("args") or ""))
+        return "closed %s" % app
     if name == "bash":
         sh = os.environ.get("SHELL") or "/bin/sh"
         if not os.path.exists(sh):
@@ -359,6 +422,12 @@ def summarize_args(name, a):
     if name == "git":
         l = a.get("args") or []
         return "git " + " ".join(l[:5]) + (" …" if len(l) > 5 else "")
-    if name in ("delete_path", "mkdir", "glob", "http_get", "skill_get"):
+    if name == "move_path":
+        return "%s  →  %s" % (a.get("src"), a.get("dst"))
+    if name == "nebula":
+        return "nebula " + " ".join(str(x) for x in (a.get("args") or []))
+    if name == "open_app":
+        return "%s %s" % (a.get("name"), a.get("args") or "")
+    if name in ("delete_path", "trash_path", "mkdir", "glob", "http_get", "skill_get"):
         return a.get("path") or a.get("url") or a.get("name") or a.get("pattern") or ""
     return json.dumps(a)

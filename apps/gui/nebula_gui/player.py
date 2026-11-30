@@ -308,6 +308,7 @@ class Player(tui.App):
     # ── drawing ──
     def draw(self, ui):
         W, H = ui.w, ui.h
+        ui.backdrop(10, H - 1)
         ui.text(0, 0, " " * W, "bar"); ui.text(0, 1, ICO("music") + "  Player", "bar")
         ui.text(0, max(12, W - 22), ("%d tracks" % len(self.lib)).rjust(21), "bar", 21)
         # now playing card
