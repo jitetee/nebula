@@ -78,6 +78,7 @@ class Jarvis(tui.App):
         self.ready = False
         self.queued = []
         self.tool_names = set()
+        self.style = face.style_name()
 
     # ── setup ──
     def start(self, ui):
@@ -263,6 +264,9 @@ class Jarvis(tui.App):
         elif k == ord("a"):
             self.mode = "acceptEdits" if self.mode == "default" else "default"
             self.msg = "Auto-approve file edits: %s" % ("ON" if self.mode == "acceptEdits" else "off (asks first)")
+        elif k == ord("f"):
+            self.style = face.STYLES[(face.STYLES.index(self.style) + 1) % len(face.STYLES)]
+            face.set_style(self.style); self.msg = "Face: %s" % self.style
         elif k == ord("c"):
             self.log, self.history = [], []
         elif k == ord("?"):
@@ -277,23 +281,19 @@ class Jarvis(tui.App):
         ui.text(0, 0, " " * W, "bar"); ui.text(0, 1, "%s  Nebula" % ICO("sparkle"), "bar")
         right = "%s %s  %s" % ("🔇" if False else (ICO("volume") if not self.muted else "x"), "auto-edit" if self.mode == "acceptEdits" else "asks first", getattr(self, "who", ""))
         ui.text(0, max(12, W - tui.width(right) - 2), right, "bar", W - 14)
-        compact = W < 44
-        big_face = H >= 26
-        if not big_face:
-            compact = True
-        rows = face.render(st, t, compact)
-        top = 1 if big_face else 1
-        fh = len(rows) if big_face else 0
-        if big_face:
-            fw = sum(len(s) for s, _ in rows[0])
+        top = 1
+        rows = face.render_style(self.style, st, t, H - 11, W, min(1.0, t / 1.6))
+        if rows:
+            fw = sum(len(x) for x, _ in rows[0])
             x0 = max(0, (W - fw) // 2)
             for i, row in enumerate(rows):
                 x = x0
                 for text, role in row:
                     ui.text(top + i, x, text, role, W - x)
                     x += len(text)
+            fh = len(rows)
         else:                                       # short screen: a one-line face
-            eye = {"thinking": "◉  ◉", "listening": "●  ●", "error": "╳  ╳", "talking": "◉  ◉", "happy": "◠  ◠"}.get(st, "◉  ◉")
+            eye = {"thinking": "◉  ◉", "listening": "●  ●", "error": "╳  ╳"}.get(st, "◉  ◉")
             mouth = ["╶──╴", "╭──╮", "╭╌╌╮"][int(t * 8) % 3] if st == "talking" else "╶──╴"
             ui.text(1, max(0, (W - 22) // 2), "[ %s  %s ]" % (eye, mouth), "primary" if st != "error" else "danger")
             fh = 1
@@ -315,7 +315,7 @@ class Jarvis(tui.App):
                             ("stop", "Stop", lambda: self.key(ui, ord("s"))), ("gear", "Auto", lambda: self.key(ui, ord("a")))):
             t_ = ICO(ic) if W < 50 else "%s %s" % (ICO(ic), lab)
             x += ui.button(H - 2, x, t_, cb, "sel" if (lab == "Talk" and st == "listening") else "panel") + 0
-        ui.text(H - 1, 1, (self.msg + "   " if self.msg else "") + "v talk · t type · : command · m mute · a auto-edit · ? help · q quit", "accent" if self.msg else "dim", W - 2)
+        ui.text(H - 1, 1, (self.msg + "   " if self.msg else "") + "v talk · t type · : cmd · f face · m mute · ? help · q quit", "accent" if self.msg else "dim", W - 2)
 
     def click(self, ui, y, x, double):
         pass
@@ -351,6 +351,11 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     nhelp.maybe_help("jarvis", argv)
     yes = "--yes" in argv or "-y" in argv
+    if "--face" in argv:                      # jarvis --face zola|hud|monitor
+        i = argv.index("--face")
+        if i + 1 < len(argv) and argv[i + 1] in face.STYLES:
+            face.set_style(argv[i + 1])
+        del argv[i:i + 2]
     argv = [a for a in argv if a not in ("--yes", "-y", "--text")]
     if argv or not (sys.stdin.isatty() and sys.stdout.isatty()):
         if not argv:
