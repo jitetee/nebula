@@ -146,7 +146,6 @@ play::card() {  # now-playing card
 }
 
 cmd::play() {
-  if (( $# == 0 )) && [[ -t 1 ]] && declare -F gui::mode >/dev/null && [[ $(gui::mode) == gui ]] && command -v python3 >/dev/null 2>&1 && command -v mpv >/dev/null 2>&1; then cmd::player; return; fi
   local query=() bg=0 all=0 shuffle=0 reindex=0 a
   for a in "$@"; do
     case $a in

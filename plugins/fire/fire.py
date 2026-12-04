@@ -1,13 +1,12 @@
 """fire: Firebase assistant on top of the official Firebase CLI."""
 import argparse
-import curses
 import json
 import os
 import shlex
 import subprocess
 import sys
 
-from nebula_core import ai, devtools as dt, help as nhelp, icons, tui
+from nebula_core import ai, devtools as dt, help as nhelp, icons
 
 ICO = icons.get
 
@@ -205,136 +204,12 @@ def cli(a):
     return 2
 
 
-class FireApp(tui.App):
-    tick_ms = 3000
-
-    def __init__(self):
-        self.root = find_root()
-        self.acct, self.why = (None, "")
-        self.ts, self.pick, self.cur, self.msg, self.proj = [], set(), 0, "", None
-
-    def start(self, ui):
-        self.refresh()
-        if not self.root:
-            ui.message("Firebase", ["No firebase.json here or above.", "Run  firebase init  in your project folder first."])
-
-    def refresh(self):
-        self.acct, self.why = account()
-        self.ts = targets(self.root) if self.root else []
-        self.proj = default_project(self.root) if self.root else None
-        self.pick = {t["key"] for t in self.ts if changed(self.root, t["files"])} & {t["key"] for t in self.ts} if self.root else set()
-
-    def a_login(self, ui):
-        ui.suspend(lambda: subprocess.call(fb_cmd() + ["login", "--no-localhost"]) if fb_cmd() else print("Firebase CLI missing: npm install -g firebase-tools"))
-        self.refresh()
-
-    def a_project(self, ui):
-        try:
-            ps = projects()
-        except RuntimeError as e:
-            ui.message("Firebase", [str(e)]); return
-        if not ps:
-            ui.message("Projects", ["No projects found (are you logged in?)"]); return
-        c = ui.choose("Use which project?", [(a, b) for a, b in ps])
-        if c is not None and self.root:
-            rc = rc_projects(self.root); rc["default"] = ps[c][0]
-            json.dump({"projects": rc}, open(os.path.join(self.root, ".firebaserc"), "w"), indent=2); self.refresh(); self.msg = "Project: " + ps[c][0]
-
-    def a_deploy(self, ui, preview=False):
-        if not self.acct:
-            ui.message("Not logged in", [self.why or "Run login first."]); return
-        keys = [t["key"] for t in self.ts if t["key"] in self.pick] if not preview else ["hosting"]
-        if not keys:
-            ui.message("Deploy", ["Tick what to deploy first (Space)."]); return
-        bad = [t for t in self.ts if t["key"] in keys and t["problem"]]
-        if bad:
-            ui.message("Cannot deploy yet", [t["label"] + ": " + t["problem"] for t in bad]); return
-        risky = any(t["risky"] for t in self.ts if t["key"] in keys)
-        summary = "Deploy %s\nto project %s\nas %s%s" % (", ".join(keys), self.proj or "(default)", self.acct, "\n(preview link, not live)" if preview else "")
-        if not ui.confirm(summary + ("\n\nRules decide who can read your data." if risky else ""), "Deploy", "Cancel", danger=risky and not preview, typed="rules" if risky and not preview else None, title="Deploy"):
-            return
-        self.msg = "Deploying …"; ui.redraw()
-        rc, out = deploy(self.root, keys, self.proj, preview="preview" if preview else None)
-        ui.pager("%s: %s" % ("Deploy finished" if rc == 0 else "Deploy FAILED", ", ".join(keys)), out.splitlines())
-        self.msg = "Deployed" if rc == 0 else "Deploy failed"
-        self.refresh()
-
-    def a_ask(self, ui):
-        q = ui.prompt("Ask about deploying", "Should I deploy now, and what?")
-        if q:
-            try:
-                ctx = dt.project_context(self.root or os.getcwd()) + "\n\nFirebase status:\n" + "\n".join(status_lines(self.root))
-                ui.pager("Answer", ai.ask("You help someone deploy a Firebase project. Use only this context.\n\n%s\n\nQuestion: %s" % (ctx, q), "Be concrete and short.").splitlines())
-            except (ai.AIError, RuntimeError) as e:
-                ui.message("AI not available", [str(e)])
-
-    def key(self, ui, k):
-        if k in (ord("q"), 27):
-            return False
-        if k in (curses.KEY_DOWN, ord("j")):
-            self.cur = min(len(self.ts) - 1, self.cur + 1)
-        elif k in (curses.KEY_UP, ord("k")):
-            self.cur = max(0, self.cur - 1)
-        elif k == ord(" ") and self.ts:
-            self.pick ^= {self.ts[self.cur]["key"]}
-        elif k in (ord("d"), *tui.ENTER):
-            self.a_deploy(ui)
-        elif k == ord("v"):
-            self.a_deploy(ui, True)
-        elif k == ord("p"):
-            self.a_project(ui)
-        elif k == ord("l"):
-            self.a_login(ui)
-        elif k == ord("i"):
-            self.a_ask(ui)
-        elif k == ord("r"):
-            self.refresh()
-        elif k == ord("?"):
-            ui.pager("fire help", (nhelp.render("fire", color=False) or "").split("\n"))
-        return True
-
-    def tick(self, ui):
-        pass
-
-    def draw(self, ui):
-        W, H = ui.w, ui.h
-        ui.text(0, 0, " " * W, "bar"); ui.text(0, 1, ICO("cloud") + "  Firebase", "bar")
-        ui.fill(1, 0, 1, W, "panel")
-        x = 0
-        for ic, lab, cb in (("rocket", "Deploy", lambda: self.a_deploy(ui)), ("eye", "Preview", lambda: self.a_deploy(ui, True)), ("folder", "Project", lambda: self.a_project(ui)),
-                            ("user", "Login", lambda: self.a_login(ui)), ("bolt", "Ask", lambda: self.a_ask(ui))):
-            t = ICO(ic) if W < 56 else "%s %s" % (ICO(ic), lab)
-            x += ui.button(1, x, t, cb, "panel")
-        ui.text(3, 2, "Account", "dim"); ui.text(3, 12, self.acct or ("✖ " + (self.why or "unknown")), "second" if self.acct else "danger", W - 14)
-        ui.text(4, 2, "Project", "dim"); ui.text(4, 12, self.proj or "none: press p", "primary" if self.proj else "accent", W - 14)
-        ui.text(6, 2, "WHAT TO DEPLOY  (Space ticks · changed items are pre-ticked)", "dim", W - 4)
-        for i, t in enumerate(self.ts):
-            y = 7 + i * 2
-            sel = i == self.cur
-            ui.text(y, 0, " " * W, "sel" if sel else "text", W)
-            ui.text(y, 1, "[x]" if t["key"] in self.pick else "[ ]", "sel" if sel else "second", 3)
-            ui.text(y, 5, t["label"] + ("  ✎ changed" if changed(self.root, t["files"]) else ""), "sel" if sel else "primary", W - 7)
-            ui.text(y + 1, 5, t["problem"] or t["note"], "danger" if t["problem"] else "dim", W - 7)
-            ui.region(y, 0, 2, W, (lambda ii: (lambda: (setattr(self, "cur", ii), self.pick.symmetric_difference_update({self.ts[ii]["key"]}))))(i))
-        if not self.ts:
-            ui.text(8, 3, "No deploy targets in firebase.json", "dim")
-        ay = 8 + len(self.ts) * 2
-        for i, (lvl, text) in enumerate(advice(self.root, self.ts)[:4] if self.root else []):
-            ui.text(ay + i, 2, {"bad": "✖", "warn": "⚠", "info": "▸", "ok": "✔"}[lvl] + " " + text, {"bad": "danger", "warn": "accent", "info": "text", "ok": "second"}[lvl], W - 4)
-        ui.text(H - 1, 1, (self.msg + "   " if self.msg else "") + "Space tick · d deploy · v preview · p project · l login · i ask · ? help", "accent" if self.msg else "dim", W - 2)
-
-    def click(self, ui, y, x, double):
-        pass
-
-
 def main():
     argv = sys.argv[1:]
     nhelp.maybe_help("fire", argv)
     ap = argparse.ArgumentParser(prog="fire", add_help=False)
     ap.add_argument("cmd", nargs="?"); ap.add_argument("args", nargs="*"); ap.add_argument("--project"); ap.add_argument("--yes", action="store_true")
     a = ap.parse_args(argv)
-    if not a.cmd and sys.stdin.isatty() and sys.stdout.isatty():
-        tui.run(FireApp()); return 0
     return cli(a)
 
 

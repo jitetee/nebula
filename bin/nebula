@@ -43,7 +43,7 @@ source "$NEBULA_HOME/lib/device.sh"
 source "$NEBULA_HOME/lib/dev.sh"
 source "$NEBULA_HOME/lib/nvim.sh"
 source "$NEBULA_HOME/lib/palette.sh"
-source "$NEBULA_HOME/lib/gui.sh"
+source "$NEBULA_HOME/lib/jarvis.sh"
 source "$NEBULA_HOME/lib/plugins.sh"
 source "$NEBULA_HOME/lib/check.sh"
 source "$NEBULA_HOME/lib/games.sh"
@@ -308,8 +308,6 @@ main() {
       --no-voice)   export NEBULA_VOICE=0; shift ;;
       --no-sounds)  export NEBULA_SOUNDS=0; shift ;;
       --no-auth)    export NEBULA_NO_AUTH=1; shift ;;
-      --shell)      export NEBULA_UI=shell; shift ;;
-      --gui)        export NEBULA_UI=gui; shift ;;
       *)            passthrough+=("$@"); break ;;
     esac
   done
@@ -358,7 +356,6 @@ main() {
   nebula::boot_sequence
   [[ ${NEBULA_NO_AUTH:-0} -eq 1 || -f "$NEBULA_CFG/no-lock" ]] || auth::login || exit 1
   nebula::post_login
-  gui::home          # the GUI launcher is the front door (set `ui shell` for the classic prompt); leaving it lands in the shell below
   nebula::repl
 }
 

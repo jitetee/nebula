@@ -406,15 +406,8 @@ def main():
            P("The J.I.T.E.T.E.E. learning app (notes, quizzes, verses, AI tutor). Press `?` in its menu for help. The tutor uses your own AI when `nebula ai backend ant` is set."),
            code(re.sub(r"\x1b\[[0-9;]*m", "", sh([sys.executable, "-m", "jtlearn", "-h"], cwd=os.path.join(HOME, "apps", "jtlearn"), env={"PYTHONPATH": os.path.join(HOME, "apps", "jtlearn") + ":" + os.path.join(HOME, "lib")})), 7.2)]
 
-    st += [Paragraph("GUI apps: files, monitor, player, gui", S["H2"]),
-           P("Full-screen apps with mouse and touch support, built on `nebula_core.tui`. Tap buttons, tap rows, double-tap to open; everything also works from the keyboard. Press `?` inside any of them."),
-           table([["App", "What it is", "Main keys"],
-                  ["`files`", "Windows-Explorer-style file manager: address bar, toolbar, places, details pane, Trash with Restore, zip, search", "Enter open · Bksp up · Space tick · c x v · d trash · r rename · n/N new · i info · / filter"],
-                  ["`monitor`", "Live CPU, memory, storage, battery, network, processes, Nebula info", "Tab/←→ tabs · 1-5 jump · K stop a process"],
-                  ["`player`", "Audio player with library, queue, seek bar, volume (mpv)", "Space · n/p · ←/→ seek · +/- · s shuffle · r repeat"],
-                  ["`gui`", "Tile launcher for every app; Nebula's front door (`ui shell` to turn that off). `:` runs any command", "number or tap · : command · s shell"],
-                  ["`jarvis`", "Animated-face voice agent: edit, search, rename, move, trash files; run phone commands; open apps; asks before risky actions", "v talk · t type · : command · m mute · a auto-edit"],
-                  ["`backdrop`", "ASCII art behind the GUIs (robot, planet, nebula, eye) and a full-screen screensaver", "↑↓ preview · Enter use · s show"]], [W * 0.14, W * 0.5, W * 0.36], mono0=True),
+    st += [Paragraph("Jarvis: the voice agent", S["H2"]),
+           P("`jarvis` shows an animated face and acts on what you say or type: it can read, search and edit files, rename or move them (`move_path`), delete safely (`trash_path`, recoverable), run Nebula commands and open `svn` and the dev tools. It asks before anything that changes files or runs commands. The face is a streak-built face on a retro monitor (zola) or rotating rings (hud); `f` switches. Keys: v talk, t type, : run a command, f face, m mute, a auto-approve edits."),
            Paragraph("svn: save media from links", S["H2"]),
            P("`svn <link>` checks the link with yt-dlp, then asks: video or audio, quality (with size estimates), folder and name style, and downloads with live progress. Flags skip the questions."),
            code("svn https://youtube.com/shorts/6xhyB8Hlznc      # guided steps\nsvn <link> -a                  # audio (mp3), defaults\nsvn <link> -v 720              # video at 720p\nsvn <link> -f m4a -o ~/music   # format and folder\nsvn <link> --list              # every available format\nsvn history · svn --update · svn --doctor · svn sites"),
@@ -513,7 +506,6 @@ def main():
                   ["`tools/test-core.sh`", "help everywhere, plugins, one AI backend, palette, Neovim help (29 tests)"],
                   ["`tools/gallery.py --check`", "key screens fit a phone: no broken boxes at 56 and 40 columns"],
                   ["`tools/make-font.py`", "rebuilds Nebula Mono with the Nebula icons and UI symbols"],
-                  ["`tools/test_gui.py`", "every GUI app and dev plugin, driven in a pseudo-terminal against mock GitHub/Firebase/AI (56 checks)"],
                   ["`tools/make-manual.py`", "rebuilds this manual from the code"]], [W * 0.36, W * 0.64], mono0=True),
            PageBreak()]
     st += [Paragraph("Changelog", S["H1"])] + md(re.sub(r"^# .*\n", "", open(os.path.join(HOME, "docs", "CHANGELOG.md"), encoding="utf-8").read(), count=1)) + [PageBreak()]

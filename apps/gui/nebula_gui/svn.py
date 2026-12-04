@@ -17,9 +17,8 @@ import threading
 import time
 from urllib.parse import urlparse
 
-from nebula_core import help as nhelp, icons, paths, tui
+from nebula_core import help as nhelp, paths
 
-ICO = icons.get
 URL_RE = re.compile(r"https?://[^\s<>\"']+")
 SITES = "YouTube (videos, shorts, music), TikTok, Instagram (public posts/reels; private needs --cookies), Facebook, X/Twitter, Reddit, Vimeo, Dailymotion, Twitch (clips/VODs), SoundCloud, Bandcamp, Pinterest, Snapchat spotlight, LinkedIn, Streamable, Imgur, Bilibili and ~1000 more (yt-dlp --list-extractors)."
 
@@ -235,342 +234,63 @@ def read_history():
     return out[::-1]
 
 
-# ── the guided steps ──
-STEPS = ["Link", "Check", "Type", "Quality", "Save", "Download"]
+# ── the guided steps, in the plain terminal ──
+def human(n):
+    n = float(n)
+    for u in ("B", "K", "M", "G", "T"):
+        if n < 1024 or u == "T":
+            return ("%d%s" % (n, u)) if u == "B" else ("%.1f%s" % (n, u))
+        n /= 1024
 
 
-class Wizard(tui.App):
-    tick_ms = 150
+def pick(title, options, default=0):
+    print("\n%s" % title)
+    for i, (label, note) in enumerate(options, 1):
+        print("  %d  %s%s" % (i, label, ("    " + note) if note else ""))
+    while True:
+        r = input("Choose [%d]: " % (default + 1)).strip()
+        if not r:
+            return default
+        if r.isdigit() and 1 <= int(r) <= len(options):
+            return int(r) - 1
+        print("  type a number from the list")
 
-    def __init__(self, url="", cookies=None, preset=None):
-        self.url, self.cookies = clean_url(url), cookies
-        self.step = 0 if not self.url else 1
-        self.info, self.err = None, ""
-        self.kind, self.quality, self.fmt, self.outdir = "video", None, "mp4", ""
-        self.sel = 0
-        self.name_style = 0
-        self.playlist = False
-        self.fetch = None
-        self.job = None
-        self.result = None
-        self.opts = []
-        self.quit = False
-        self.msg = ""
-        self.ffmpeg = has_ffmpeg()
 
-    # ── flow ──
-    def start(self, ui):
-        if not ytdlp_cmd():
-            self.step = -1
-        elif self.step == 1:
-            self.begin_fetch()
-
-    def begin_fetch(self):
-        self.info, self.err, self.step = None, "", 1
-        box = {}
-        def work():
-            try:
-                box["info"] = fetch_info(self.url, self.cookies)
-            except subprocess.TimeoutExpired:
-                box["err"] = "The site took too long to answer."
-            except Exception as e:
-                box["err"] = str(e)
-        t = threading.Thread(target=work, daemon=True)
-        t.start()
-        self.fetch = (t, box)
-
-    def poll_fetch(self):
-        if self.fetch and not self.fetch[0].is_alive():
-            box = self.fetch[1]
-            self.fetch = None
-            if "info" in box:
-                self.info = box["info"]
-            else:
-                self.err = box.get("err", "unknown error")
-
-    def set_step(self, s):
-        self.step, self.sel = s, 0
-        self.opts = self.options_for(s)
-
-    def options_for(self, s):
-        if s == 2:
-            o = [("Video", "MP4  (with sound)", "video", "mp4"), ("Audio", "MP3  (works everywhere)", "audio", "mp3"),
-                 ("Audio", "M4A  (no re-encode, fastest)", "audio", "m4a"), ("Audio", "OPUS  (small, great quality)", "audio", "opus"),
-                 ("Picture", "the thumbnail image", "thumb", "jpg")]
-            return [("%s  %s" % (a, b), "", k, f) for a, b, k, f in o]
-        if s == 3:
-            if self.kind == "video":
-                hs = video_heights(self.info or {})
-                out = [("Best available", "", None)]
-                for h, sz in hs:
-                    if h >= 144:
-                        out.append(("%dp" % h, ("~" + tui.human(sz)) if sz else "", h))
-                return out
-            if self.kind == "audio" and self.fmt == "mp3":
-                return [("Best (VBR ~245k)", "", None), ("320 kbps", "", 320), ("192 kbps", "", 192), ("128 kbps", "", 128), ("64 kbps  (voice, tiny)", "", 64)]
-            return [("Best available", "", None)]
-        if s == 4:
-            return [(d, "", d) for d in out_dirs(self.kind)] + [("Somewhere else…", "", "?")]
-        return []
-
-    def duration_note(self):
-        d = (self.info or {}).get("duration")
-        return human_dur(d)
-
-    def start_download(self):
-        template = ["%(title).80s [%(id)s].%(ext)s", "%(title).100s.%(ext)s", "%(uploader).30s - %(title).70s.%(ext)s"][self.name_style]
-        os.makedirs(self.outdir, exist_ok=True)
-        args = build_args(self.kind, self.quality, self.fmt, self.outdir, template, self.cookies, self.playlist, self.ffmpeg)
-        self.job = Job(ytdlp_cmd() + args, self.url)
-        self.step = 5
-
-    # ── events ──
-    def go_next(self, ui):
-        s = self.step
-        if s == 0:
-            u = ui.prompt("Paste the link", self.url or clipboard(), "YouTube, TikTok, Instagram, X, Facebook, Reddit …")
-            if u:
-                self.url = clean_url(u)
-                if self.url.startswith("http"):
-                    self.begin_fetch()
-                else:
-                    self.msg = "That does not look like a link"
-        elif s == 1 and self.info:
-            if self.info.get("_type") == "playlist" and self.info.get("entries"):
-                c = ui.choose("This is a playlist (%d items)" % len(self.info["entries"]), ["Whole playlist", "Only the first video"])
-                if c is None:
-                    return
-                self.playlist = c == 0
-            self.set_step(2)
-        elif s in (2, 3, 4) and self.opts:
-            o = self.opts[self.sel]
-            if s == 2:
-                self.kind, self.fmt = o[2], o[3]
-                self.set_step(3 if self.kind != "thumb" else 4)
-            elif s == 3:
-                self.quality = o[2]; self.set_step(4)
-            else:
-                if o[2] == "?":
-                    d = ui.prompt("Folder to save in", os.path.expanduser("~"))
-                    if not d:
-                        return
-                    self.outdir = os.path.expanduser(d)
-                else:
-                    self.outdir = o[2]
-                self.start_download()
-        elif s == 5 and self.job and self.job.finished and not self.job.error:
-            self.step = 6
-        elif s == 6:
-            self.quit = True
-
-    def go_back(self):
-        if self.step in (1,) or self.step == 0:
-            self.step = 0; self.info = None; self.fetch = None
-        elif self.step in (2, 3, 4):
-            self.set_step(self.step - 1 if not (self.step == 4 and self.kind == "thumb") else 2)
-        elif self.step in (5, 6) and (not self.job or self.job.finished):
-            self.set_step(4)
-
-    def key(self, ui, k):
-        if k in (ord("q"), 27):
-            if self.job and not self.job.finished:
-                if not ui.confirm("Stop the download?", "Stop", "Keep going", danger=True):
-                    return True
-                self.job.cancel()
-            return False
-        if k in (curses.KEY_DOWN, ord("j")):
-            self.sel = min(len(self.opts) - 1, self.sel + 1)
-        elif k in (curses.KEY_UP, ord("k")):
-            self.sel = max(0, self.sel - 1)
-        elif k in tui.ENTER:
-            self.go_next(ui)
-        elif k in tui.BACKSPACE or k == ord("b"):
-            self.go_back()
-        elif ord("1") <= k <= ord("9") and self.step in (2, 3, 4) and k - ord("1") < len(self.opts):
-            self.sel = k - ord("1"); self.go_next(ui)
-        elif k == ord("n") and self.step == 4:
-            self.name_style = (self.name_style + 1) % 3
-        elif k == ord("p") and self.step == 6 and self.result:
-            self.act_play()
-        elif k == ord("o") and self.step == 6 and self.result:
-            self.act_open()
-        elif k == ord("f") and self.step == 6 and self.result:
-            self.act_files(ui)
-        elif k == ord("a") and self.step == 6:
-            self.__init__("", self.cookies); self.step = 0
-        return True
-
-    def tick(self, ui):
-        self.poll_fetch()
-        if self.step == 0 and not self.url and not self.err:
-            pass
-        if self.step == 5 and self.job and self.job.finished:
-            if self.job.error:
-                return
-            self.result = (self.job.files[-1] if self.job.files else self.outdir)
-            title = (self.info or {}).get("title", "")
-            for f in (self.job.files or [self.outdir]):
-                remember(self.url, title, f)
-            self.step = 6
-
-    def row_pick(self, ui, i):
-        self.sel = i
-        if ui.double or True:
-            self.go_next(ui)
-
-    def act_open(self):
-        op = next((x for x in ("termux-open", "xdg-open") if shutil.which(x)), None)
-        if op and self.result:
-            subprocess.Popen([op, self.result], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); self.msg = "Opened"
-        else:
-            self.msg = "No app to open files (pkg install termux-tools)"
-
-    def act_play(self):
-        if self.result:
-            self.msg = "Play it with:  player \"%s\"" % self.result
-
-    def act_files(self, ui):
-        env = dict(os.environ, PYTHONPATH=os.pathsep.join([os.path.join(paths.home(), "apps", "gui"), os.path.join(paths.home(), "lib")]))
-        d = self.result if os.path.isdir(self.result or "") else os.path.dirname(self.result or self.outdir)
-        ui.suspend(lambda: subprocess.call([sys.executable, "-m", "nebula_gui.files", d], env=env))
-
-    # ── drawing ──
-    def draw(self, ui):
-        W, H = ui.w, ui.h
-        ui.backdrop(10, H - 2)
-        ui.text(0, 0, " " * W, "bar"); ui.text(0, 1, ICO("download") + "  Save media", "bar")
-        # step header
-        ui.fill(1, 0, 1, W, "panel")
-        x = 0
-        for i, name in enumerate(STEPS):
-            lab = ("%d %s" % (i + 1, "Get" if name == "Download" else name)) if W >= 54 else str(i + 1)
-            cur = (self.step == i) or (self.step == 6 and i == 5)
-            done = i < self.step
-            x += ui.button(1, x, lab, (lambda ii: (lambda: self.jump(ii)))(i), "sel" if cur else ("panel_p" if done else "panel_dim"))
-        y = 3
-        if self.step == -1:
-            return self.draw_missing(ui, y)
-        body = {0: self.d_link, 1: self.d_check, 2: self.d_list, 3: self.d_list, 4: self.d_list, 5: self.d_download, 6: self.d_done}[self.step]
-        body(ui, y)
-        if self.msg:
-            ui.text(H - 2, 2, self.msg, "accent", W - 4)
-        hint = {0: "Enter = type or paste the link", 1: "Enter = continue · b = other link", 2: "↑↓ choose · Enter · b back", 3: "↑↓ choose · Enter · b back",
-                4: "↑↓ choose · Enter = start · n = name style · b back", 5: "q = cancel", 6: "o open · f folder · a another link · q quit"}.get(self.step, "q quit")
-        ui.text(H - 1, 1, hint, "dim", W - 2)
-
-    def jump(self, i):
-        if i < self.step and self.step != 5 and not (self.job and not self.job.finished):
-            if i == 0:
-                self.step = 0
-            elif i == 1:
-                self.step = 1
-            else:
-                self.set_step(i)
-
-    def draw_missing(self, ui, y):
-        ui.box(y, 1, 9, ui.w - 2, "Setup needed", "danger")
-        for i, l in enumerate(["svn needs the downloader yt-dlp.", "", "In Termux run:   pkg install yt-dlp ffmpeg", "Anywhere:        pip install -U yt-dlp", "", "Then run svn again.  (svn --doctor checks everything)"]):
-            ui.text(y + 1 + i, 3, l, "text", ui.w - 6)
-
-    def d_link(self, ui, y):
-        ui.text(y, 2, "Paste a link to save its video or audio.", "text")
-        ui.text(y + 1, 2, "YouTube · TikTok · Instagram · X · Facebook · Reddit · Vimeo · SoundCloud …", "dim", ui.w - 4)
-        ui.button(y + 3, 2, ICO("link") + " Type or paste link", lambda: self.go_next(ui), "sel")
-        cb = clipboard()
-        if cb:
-            ui.button(y + 5, 2, ICO("paste") if False else "Use clipboard link", lambda: (setattr(self, "url", cb), self.begin_fetch()), "panel_a")
-            ui.text(y + 6, 4, cb, "dim", ui.w - 6)
-        if self.err:
-            ui.text(y + 8, 2, self.err, "danger", ui.w - 4)
-
-    def d_check(self, ui, y):
-        host = urlparse(self.url).netloc.replace("www.", "")
-        if self.err:
-            ui.box(y, 1, 7, ui.w - 2, "Could not read the link", "danger")
-            for i, l in enumerate(self.wrap(self.err, ui.w - 6)[:3]):
-                ui.text(y + 1 + i, 3, l, "text", ui.w - 6)
-            ui.button(y + 5, 3, "Try another link", lambda: setattr(self, "step", 0), "sel")
-            return
-        if not self.info:
-            sp = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(time.time() * 10) % 10]
-            ui.text(y, 2, "%s Checking %s …" % (sp, host), "primary")
-            return
-        i = self.info
-        ui.box(y, 1, 8, ui.w - 2, "Found it", "primary")
-        ui.text(y + 1, 3, i.get("title", "?"), "primary", ui.w - 6)
-        ui.text(y + 2, 3, "%s  ·  %s" % (i.get("uploader") or i.get("channel") or i.get("extractor_key", ""), host), "dim", ui.w - 6)
-        ui.text(y + 3, 3, "Length %s" % human_dur(i.get("duration")) + ("   ·   playlist of %d" % len(i["entries"]) if i.get("entries") else ""), "text", ui.w - 6)
-        ui.button(y + 5, 3, "Continue ▸", lambda: self.go_next(ui), "sel")
-        ui.button(y + 5, 17, "Other link", lambda: setattr(self, "step", 0), "panel")
-
-    @staticmethod
-    def wrap(s, w):
-        out, cur = [], ""
-        for word in s.split():
-            if len(cur) + len(word) + 1 > w:
-                out.append(cur); cur = word
-            else:
-                cur = (cur + " " + word).strip()
-        return out + ([cur] if cur else [])
-
-    def d_list(self, ui, y):
-        if not self.opts:
-            self.opts = self.options_for(self.step)
-        title = {2: "What do you want to save?", 3: "Pick the quality" if self.kind == "video" else "Pick the audio quality", 4: "Where should it go?"}[self.step]
-        ui.text(y, 2, title, "primary")
-        if self.info:
-            ui.text(y + 1, 2, self.info.get("title", ""), "dim", ui.w - 4)
-        vis = ui.h - y - 5
-        for i, o in enumerate(self.opts[:vis]):
-            yy = y + 3 + i
-            sel = i == self.sel
-            lab = "%d  %s" % (i + 1, o[0]) if i < 9 else "   " + o[0]
-            ui.text(yy, 1, (" " + lab).ljust(ui.w - 2), "sel" if sel else "text", ui.w - 2)
-            if o[1]:
-                ui.text(yy, max(4, ui.w - 3 - tui.width(o[1])), o[1], "sel" if sel else "dim", tui.width(o[1]))
-            ui.region(yy, 1, 1, ui.w - 2, (lambda ii: (lambda: self.row_pick(ui, ii)))(i))
-        if self.step == 4:
-            ui.text(ui.h - 3, 2, "Name: " + ["Title [id]", "Title only", "Uploader - Title"][self.name_style] + "   (n changes)", "dim", ui.w - 4)
-        if self.step == 3 and not self.ffmpeg:
-            ui.text(ui.h - 3, 2, "No ffmpeg: video is limited to what one file offers. pkg install ffmpeg for all qualities.", "accent", ui.w - 4)
-
-    def d_download(self, ui, y):
-        j = self.job
-        if not j:
-            return
-        ui.text(y, 2, (self.info or {}).get("title", self.url), "primary", ui.w - 4)
-        if j.error:
-            ui.box(y + 2, 1, 6, ui.w - 2, "Failed", "danger")
-            for i, l in enumerate(self.wrap(j.error, ui.w - 6)[:3]):
-                ui.text(y + 3 + i, 3, l, "text", ui.w - 6)
-            ui.button(y + 7, 3, "Back", lambda: self.set_step(4), "sel")
-            return
-        label = {"starting": "Starting …", "downloading": "Downloading", "converting": "Converting / merging …", "finishing": "Finishing …"}.get(j.stage, j.stage)
-        ui.text(y + 2, 2, label, "text")
-        ui.bar(y + 3, 2, ui.w - 14, j.pct / 100.0, "primary")
-        ui.text(y + 3, ui.w - 11, ("%5.1f%%" % j.pct).rjust(8), "primary", 9)
-        sz = "%s of %s" % (tui.human(j.done_b), tui.human(j.total_b)) if j.total_b else tui.human(j.done_b)
-        ui.text(y + 5, 2, "%s   %s   ETA %s" % (sz, j.speed or "", j.eta or "?"), "dim", ui.w - 4)
-        ui.button(y + 7, 2, "Cancel", lambda: (j.cancel(), self.set_step(4)), "panel_d")
-
-    def d_done(self, ui, y):
-        ui.box(y, 1, 8, ui.w - 2, "Saved", "primary")
-        ui.text(y + 1, 3, ICO("ok") + "  " + (self.info or {}).get("title", "Done"), "primary", ui.w - 6)
-        for i, l in enumerate(self.wrap(self.result or "", ui.w - 6)[:2]):
-            ui.text(y + 2 + i, 3, l, "text", ui.w - 6)
-        try:
-            if self.result and os.path.isfile(self.result):
-                ui.text(y + 4, 3, tui.human(os.path.getsize(self.result)), "dim")
-        except OSError:
-            pass
-        x = 3
-        x += ui.button(y + 6, x, "Open", self.act_open, "sel") + 1
-        x += ui.button(y + 6, x, "Folder", lambda: self.act_files(ui), "panel") + 1
-        x += ui.button(y + 6, x, "Another", lambda: (self.__init__("", self.cookies), setattr(self, "step", 0)), "panel") + 1
-        ui.button(y + 6, x, "Quit", lambda: setattr(self, "quit", True), "panel")
-
-    def click(self, ui, y, x, double):
-        pass
+def guided(url="", cookies=None):
+    """Ask step by step (link, video or audio, quality, folder), then download. Same engine as the flags."""
+    if not ytdlp_cmd():
+        print("✖ svn needs the downloader yt-dlp.\n  Termux:   pkg install yt-dlp ffmpeg\n  Anywhere: pip install -U yt-dlp\n  Then run svn again (svn --doctor checks everything).")
+        return 1
+    try:
+        if not url:
+            cb = clipboard()
+            url = clean_url(input("Paste the link%s: " % (" (Enter = use the copied link)" if cb else "")).strip() or cb)
+        if not url.startswith("http"):
+            print("✖ that does not look like a link"); return 2
+        print("Checking %s …" % urlparse(url).netloc.replace("www.", ""))
+        info = fetch_info(url, cookies)
+        print("\n  %s\n  %s  ·  %s" % (info.get("title", "?"), info.get("uploader") or info.get("channel") or info.get("extractor_key", ""), human_dur(info.get("duration"))))
+        playlist = False
+        if info.get("_type") == "playlist" and info.get("entries"):
+            playlist = pick("This is a playlist (%d items)" % len(info["entries"]), [("Whole playlist", ""), ("Only the first video", "")]) == 0
+        kind, fmt = [("video", "mp4"), ("audio", "mp3"), ("audio", "m4a"), ("audio", "opus"), ("thumb", "jpg")][pick(
+            "What do you want to save?", [("Video (MP4)", "with sound"), ("Audio (MP3)", "works everywhere"), ("Audio (M4A)", "no re-encode, fastest"), ("Audio (OPUS)", "small, great quality"), ("Picture", "the thumbnail")])]
+        quality = None
+        if kind == "video":
+            hs = [(h, sz) for h, sz in video_heights(info) if h >= 144]
+            i = pick("Quality", [("Best available", "")] + [("%dp" % h, ("~" + human(sz)) if sz else "") for h, sz in hs])
+            quality = None if i == 0 else hs[i - 1][0]
+        elif kind == "audio" and fmt == "mp3":
+            quality = [None, 320, 192, 128, 64][pick("Audio quality", [("Best", ""), ("320 kbps", ""), ("192 kbps", ""), ("128 kbps", ""), ("64 kbps", "voice, tiny")])]
+        dirs = out_dirs(kind)
+        i = pick("Save to", [(d, "") for d in dirs] + [("Somewhere else…", "")])
+        outdir = dirs[i] if i < len(dirs) else os.path.expanduser(input("Folder: ").strip() or dirs[0])
+    except RuntimeError as e:
+        print("✖ %s" % e); return 1
+    except (KeyboardInterrupt, EOFError):
+        print(); return 130
+    print()
+    return run_plain(url, kind, quality, fmt, outdir, cookies, playlist)
 
 
 # ── command line ──
@@ -597,7 +317,7 @@ def list_formats(url, cookies):
     except Exception as e:
         print("✖ %s" % e); return 1
     print("%s\n  %s  ·  %s" % (info.get("title", "?"), info.get("uploader", ""), human_dur(info.get("duration"))))
-    print("\n  VIDEO   " + ("  ".join("%dp (~%s)" % (h, tui.human(s) if s else "?") for h, s in video_heights(info)) or "best available"))
+    print("\n  VIDEO   " + ("  ".join("%dp (~%s)" % (h, human(s) if s else "?") for h, s in video_heights(info)) or "best available"))
     abrs = sorted({int(f.get("abr")) for f in info.get("formats", []) if f.get("abr") and f.get("vcodec") in (None, "none")}, reverse=True)
     print("  AUDIO   " + (", ".join("%dk" % a for a in abrs) or "best") + "   →  mp3 / m4a / opus")
     return 0
@@ -671,9 +391,8 @@ def main(argv=None):
             rc = run_plain(u, kind, q, fmt, a.out, a.cookies, a.playlist) or rc
         return rc
     if not sys.stdin.isatty() or not sys.stdout.isatty():
-        print("svn needs a terminal for the guided steps. Use flags instead: svn <link> -a  or  svn <link> -v 720"); return 2
-    tui.run(Wizard(urls[0] if urls else "", a.cookies))
-    return 0
+        print("svn needs a terminal for the questions. Use flags instead: svn <link> -a  or  svn <link> -v 720"); return 2
+    return guided(urls[0] if urls else "", a.cookies)
 
 
 if __name__ == "__main__":

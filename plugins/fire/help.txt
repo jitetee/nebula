@@ -1,5 +1,5 @@
 @fire|Dev|[status/login/deploy/preview/projects/ask]|Firebase: login check, what changed, and a safe guided deploy of hosting, functions and rules
-  fire                   full-screen dashboard: account, project, every deploy target with its state, advice, and a Deploy button
+  fire                   same as fire status
   fire status            account, project and each target (hosting, functions, Firestore/Storage/Database rules) with changes since the last git commit
   fire login             sign in (uses the Firebase CLI; works on a phone without a browser)
   fire projects          the projects your account can see           fire use <project>   make one the default here

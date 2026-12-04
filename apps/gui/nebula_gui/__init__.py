@@ -1,2 +1,2 @@
-"""Nebula's graphical terminal apps: files, monitor, player and the launcher. Built on nebula_core.tui (mouse + touch)."""
+"""Nebula's two interactive Python apps: jarvis (voice agent with an animated face) and svn (save media from links)."""
 VERSION = "1"

@@ -2,7 +2,7 @@
 import os
 import sys
 
-from nebula_core import ai, devtools as dt, help as nhelp, tui
+from nebula_core import ai, devtools as dt, help as nhelp
 
 SYS = "You are a senior engineer pairing with the user in their terminal. Use ONLY the context given; say plainly what you cannot tell. Be concrete, short, with exact commands when useful."
 
@@ -51,42 +51,11 @@ def make(kind, arg=""):
     return ask(arg)
 
 
-class Menu(tui.App):
-    ITEMS = [("What should I do next?", "next", ""), ("Review my uncommitted changes", "review", ""), ("Is it safe to deploy?", "deploy", ""),
-             ("Should I merge a branch?", "merge", "?"), ("Explain this project", "explain", ""), ("Ask my own question", "ask", "?")]
-
-    def start(self, ui):
-        while True:
-            c = ui.choose("Ask your project", [i[0] for i in self.ITEMS])
-            if c is None:
-                self.quit = True
-                return
-            _, kind, arg = self.ITEMS[c]
-            if arg == "?":
-                arg = ui.prompt("Branch name" if kind == "merge" else "Your question")
-                if not arg:
-                    continue
-            ui.redraw()
-            ui.text(ui.h // 2, max(0, ui.w // 2 - 8), "Thinking …", "primary"); ui.scr.refresh()
-            try:
-                ui.pager(self.ITEMS[c][0], make(kind, arg).splitlines())
-            except ai.AIError as e:
-                ui.message("AI not available", [str(e), "", "Set one up with:  accounts login ai"])
-
-    def draw(self, ui):
-        ui.text(0, 0, " " * ui.w, "bar"); ui.text(0, 1, "Project: " + os.path.basename(dt.repo_root() or os.getcwd()), "bar")
-
-    def key(self, ui, k):
-        return k not in (ord("q"), 27)
-
-
 def main():
     argv = sys.argv[1:]
     nhelp.maybe_help("project", argv)
     if not argv:
-        if not (sys.stdin.isatty() and sys.stdout.isatty()):
-            print("project needs a terminal for the menu. Try: project next"); return 2
-        tui.run(Menu()); return 0
+        print(nhelp.render("project", color=sys.stdout.isatty())); return 0
     kind = argv[0]
     try:
         print(make(kind if kind in ("next", "review", "explain", "deploy", "merge") else "ask", " ".join(argv[1:]) if kind != "ask" and kind in ("merge",) else " ".join(argv[1:] if kind == "ask" else argv)))

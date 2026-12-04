@@ -17,7 +17,7 @@ import os
 import time
 import unicodedata
 
-from . import art, icons, theme
+from . import icons, theme
 
 ESC, ENTER = 27, (10, 13, curses.KEY_ENTER)
 BACKSPACE = (127, 8, curses.KEY_BACKSPACE)
@@ -107,24 +107,6 @@ class UI:
     def fill(self, y, x, h, w, attr="text"):
         for r in range(y, min(y + h, self.h)):
             self.text(r, x, " " * min(w, self.w - x), attr)
-
-    def backdrop(self, y0=1, y1=None):
-        """Dim ASCII art centred in the empty middle (for terminals that cannot show a background image). `nebula backdrop` picks it."""
-        name = art.current()
-        if name == "off":
-            return
-        lines = art.get(name)
-        aw, ah = art.size(lines)
-        y1 = self.h - 1 if y1 is None else y1
-        if y1 - y0 < 6 or self.w < 24:
-            return
-        y = y0 + max(0, (y1 - y0 - ah) // 2)
-        x = max(0, (self.w - aw) // 2)
-        attr = self.a["border"] | curses.A_DIM
-        for i, ln in enumerate(lines):
-            if y + i >= y1:
-                break
-            self.text(y + i, x, ln, attr, self.w - x)
 
     def hline(self, y, x, w, attr="border", ch="─"):
         self.text(y, x, ch * w, attr, w)
@@ -528,18 +510,3 @@ def run(app):
                 app.tick(ui)
     curses.wrapper(main)
 
-
-def run_nested(ui, app):
-    """Run another App full-screen on the same curses screen, then return to the caller."""
-    old = ui.draw_cb
-    ui.draw_cb = app.draw
-    try:
-        while True:
-            ui.redraw()
-            ev = ui.get_event(app.tick_ms)
-            if ev[0] == "key" and app.key(ui, ev[1]) is False:
-                return
-            if ev[0] == "click":
-                return
-    finally:
-        ui.draw_cb = old

@@ -215,7 +215,6 @@
   Sections: cpu mem disk battery net temp top trend
   Anything Android won't let Termux read is skipped.
 @sysinfo|System||Quick system info
-  Opens the live Monitor GUI by default. `sysinfo --text` prints the classic text summary.
 @dash|System|[seconds]|Full-screen live dashboard
   Uses your whole screen: panels for CPU, memory, storage, battery, network,
   processes, trend, plus weather/crypto/news/sports/todo/reminders from your home screen.
@@ -252,7 +251,6 @@
 @uninstall|System|<tool>|Remove a tool Nebula installed
   Example: uninstall cmatrix
 @play|Media|<song>|Find and play music on this phone
-  With no arguments it opens the Player GUI (library, queue, seek bar; needs mpv).
   Searches your whole device (Music, Download, SD card…), tolerates typos,
   and plays the best match with whatever player you have.
   play summer                play summer --all (queue every match)
@@ -336,29 +334,8 @@
   palette ocean      switch everything at once (new windows pick it up; Neovim on restart)
   Different from `theme`, which styles only your prompt.
   Example: palette violet
-@files|Apps||File manager with mouse/touch, like Windows Explorer
-  Address bar with a clickable path, toolbar (New, Copy, Cut, Paste, Rename, Delete, Info, Find, Sort), a sidebar of places,
-  a details pane with previews, a Trash with Restore, zip/unzip, search, multi-select.
-  Tap a row to select, double-tap to open, tap a column header to sort. The Select button turns taps into ticks.
-  Keys: Enter open · Backspace up · Space tick · c x v copy/cut/paste · d trash · r rename · n/N new file/folder · i info · / filter · ? help
-  Example: files ~/storage/downloads
-@monitor|Apps||Live system info: CPU, memory, storage, battery, network, processes
-  Tabs: Overview, Processes (K stops one, asking first), Storage, Network, Nebula. Updates every second.
-  Keys: Tab or ←/→ switch tab · 1-5 jump · r refresh · q quit
-  Example: monitor
-@player|Apps|[folder or files]|Audio player with library, queue, seek bar and volume
-  Finds music in your phone's Music folders (or give it a folder). Plays through mpv (pkg install mpv).
-  Tap the buttons, tap the bar to seek, double-tap a track to play.
-  Keys: Space pause · n/p next/prev · ←/→ seek · +/- volume · s shuffle · r repeat · Tab queue · a add · / search
-  Example: player ~/storage/music
-@gui|Apps||Tile launcher for every Nebula app
-  This is Nebula's front door: opening Nebula shows it first. Leaving it (s or q) drops you into the shell. `ui shell` turns that off.
-  One screen with tiles for Files, Monitor, Player, Save media, Code, Ant, Learn, Git, GitHub, Firebase, Accounts and Palette.
-  Tap a tile or press its number. Press : (or tap "type a command") to run any Nebula command: the GUI steps aside, the command runs in your real terminal with all its
-  output, and you come back when you press Enter.
-  Example: gui
 @svn|Apps|[link] [options]|Save video or audio from a link (YouTube, TikTok, Instagram and more)
-  svn <link>          step-by-step: check the link, pick video or audio, quality, folder, download
+  svn <link>          step by step in the terminal: check the link, pick video or audio, quality, folder, download
   svn                 asks for the link (pastes from your clipboard if Termux:API is installed)
   svn <link> -a       audio only (mp3) with the defaults, no questions
   svn <link> -v 720   video at 720p, no questions     (-f mp4|mp3|m4a|opus, -o <folder>, --list shows formats)
@@ -366,7 +343,7 @@
   Needs yt-dlp and ffmpeg (pkg install yt-dlp ffmpeg). Save only what you have the right to, and follow each site's terms.
   Example: svn https://youtube.com/shorts/6xhyB8Hlznc
 @jarvis|Apps|["request"] [--yes]|Talk to Nebula: an animated face + voice agent that can edit, rename, move, trash and search files and run phone commands
-  jarvis                 the face. v = talk (Termux:API microphone), t = type, : = run any Nebula command, m = mute, a = auto-approve edits, c = clear, ? = help
+  jarvis                 the face. v = talk (Termux:API microphone), t = type, : = run any Nebula command, f = change face (zola streaks, hud rings, monitor), m = mute, a = auto-approve edits, c = clear, ? = help
   It shows every step the agent takes (tool calls and log lines) like the CLI does. Type ":battery" or "!svn <link> -a" to run a command directly.
   jarvis "rename notes.txt to ideas.txt"    one request without the face (--yes approves actions instead of asking)
   It can: read, search and edit files · rename or move (move_path) · delete safely (trash_path: recoverable in Files) · run Nebula commands
@@ -374,13 +351,3 @@
   Voice uses your Nebula voice (Piper/espeak/Termux TTS). Same AI, tools and sessions as `ant` (continue with: ant -c). Also reachable as `agent`.
   Needs an AI: ai setup   (voice input: pkg install termux-api and the Termux:API app)
   Example: jarvis "move everything in Downloads that ends in .pdf to Documents"
-@backdrop|Look|[name/off/show]|ASCII art behind every GUI (for terminals that cannot show a background image)
-  backdrop               pick one with a live preview: robot, planet, nebula, eye, or off
-  backdrop robot         set it directly            backdrop show   full-screen art + clock (screensaver; any key leaves)
-  The art is dim, drawn only in the empty middle of the screen, so it never gets in the way.
-  Example: backdrop planet
-@ui|Look|[gui/shell]|Choose how Nebula opens: the GUI home screen (default) or the classic shell prompt
-  ui gui      open Nebula with the tile home screen first (leaving it drops you into the shell)
-  ui shell    open straight into the classic prompt          ui   show the current mode
-  One-off: nebula --shell  or  nebula --gui.
-  Example: ui shell

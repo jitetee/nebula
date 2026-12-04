@@ -110,7 +110,7 @@ TOOL_SCHEMAS = [
      "parameters": {"type": "object", "properties": {"src": {"type": "string"}, "dst": {"type": "string"}, "overwrite": {"type": "boolean"}}, "required": ["src", "dst"]}},
     {"name": "nebula", "description": "Run a Nebula command and return its output, e.g. args=[\"battery\"], [\"weather\",\"nairobi\"], [\"ip\"], [\"svn\",\"<link>\",\"-a\"], [\"ai\",\"status\"]. Not for full-screen apps: use open_app.",
      "parameters": {"type": "object", "properties": {"args": {"type": "array", "items": {"type": "string"}}}, "required": ["args"]}},
-    {"name": "open_app", "description": "Open a full-screen Nebula app for the user: files, monitor, player, svn, gui, repo, gitx, fire, accounts, project. Optional args (a folder, a link).",
+    {"name": "open_app", "description": "Run an interactive Nebula command for the user in their terminal: svn (save media from a link), repo, gitx, fire, accounts, project. Optional args (a link, a branch).",
      "parameters": {"type": "object", "properties": {"name": {"type": "string"}, "args": {"type": "string"}}, "required": ["name"]}},
     {"name": "bash", "description": "Run a shell command. Returns combined stdout+stderr and exit code.",
      "parameters": _s(command=_str(), cwd=_str("Working directory; defaults to current.", _opt=True), timeout_ms={"type": "integer", "default": 60000, "_opt": True})},
@@ -305,7 +305,7 @@ def execute(name, args, cfg=None):
         return (out[:6000] or "(no output)") + ("" if r.returncode == 0 else "\n[exit %d]" % r.returncode)
     if name == "open_app":
         app = (a.get("name") or "").strip()
-        if app not in ("files", "monitor", "player", "svn", "gui", "repo", "gitx", "fire", "accounts", "project", "jarvis", "backdrop"):
+        if app not in ("svn", "repo", "gitx", "fire", "accounts", "project"):
             raise ValueError("unknown app: %s" % app)
         hook = HOOKS.get("open_app")
         if hook:

@@ -22,11 +22,7 @@ SCENES = {   # name: (command, seconds to wait)
     "check":    (N + ["check"], 20),
     "about":    (N + ["about"], 4),
     "settings": (N + ["settings"], 4),
-    "launcher": (["python3", "-m", "nebula_gui.launcher"], 3),
-    "monitor":  (["python3", "-m", "nebula_gui.monitor"], 3),
-    "files":    (["python3", "-m", "nebula_gui.files", HOME], 3),
     "svn":      (["python3", "-m", "nebula_gui.svn", "--doctor"], 4),
-    "gui-help": (["python3", "-m", "nebula_gui", "--help"], 3),
     "ant-help": (["python3", "-m", "ant", "-h"], 4),
     "jt-help":  (["python3", "-m", "jtlearn", "-h"], 6),
 }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+- **Back to the CLI.** Removed the full-screen apps (file manager, monitor, player, tile launcher, ASCII backdrops, GUI-first startup, and the dashboards inside `repo`/`gitx`/`fire`/`project`). Nebula opens straight into the shell as before; `sysinfo` and `play` are the classic commands again. Everything is still in git history (tag `v0.11.0-gui`).
+- **Kept:** `jarvis` (voice agent) with a new face: by default a face made of falling green streaks on a retro monitor, or rotating HUD rings (`f` switches, `jarvis --face hud`; `palette ocean` gives the blue look). `svn` still saves media from links and now asks its steps in the plain terminal (same engine and flags). All dev commands (`repo`, `gitx`, `fire`, `accounts`, `project`) keep working as commands; a bare `gitx` tells you what to do next.
+- `open_app` (the agent tool) now runs interactive Nebula commands: svn, repo, gitx, fire, accounts, project.
+
 ## 0.11.0
 - **`jarvis`: talk to Nebula.** An animated ASCII face (a monitor flanked by spinning tape reels: idle blinking, scanning while thinking, live waveform while listening, mouth that moves while speaking) plus an agent that can read/search/edit files, **rename or move** (`move_path`), **delete safely** (`trash_path`, recoverable in Files), run Nebula commands (`nebula` tool) and open apps (`open_app`). Voice out through your Nebula voice (Piper, espeak or Termux TTS), voice in through Termux:API speech-to-text. Every tool call and step is shown like the CLI shows them; anything that changes files or runs commands asks first. Requests typed while it is busy are queued. Same AI, tools and sessions as `ant`; the four new tools work in terminal `ant` too. `jarvis "request"` runs one request without the face. Also reachable as `agent`.
 - **GUI first.** Opening Nebula now shows the GUI home screen first (leaving it drops into the shell); `ui shell` or `nebula --shell` restores the old behaviour. `sysinfo` opens the Monitor and a bare `play` opens the Player (`sysinfo --text` keeps the classic output).

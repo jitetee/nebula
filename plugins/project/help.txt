@@ -1,5 +1,5 @@
 @project|Dev|[next/review/merge/deploy/explain/ask]|Ask your project: what to do next, review changes, merge or deploy?, explain the repo
-  project                a menu of questions to ask about the project you are standing in
+  project                shows this help
   project next           the next 3 steps, from your git state, TODOs and files
   project review         reviews your uncommitted changes: bugs, risks, missing tests
   project merge <branch> should I merge it? (checks conflicts, size and risk first)

@@ -8,9 +8,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: GUI apps and dev plugins
-        run: |
-          pip install -q pyte
-          python3 tools/test_gui.py
       - name: core tests
         run: bash tools/test-core.sh
