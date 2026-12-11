@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0
+- **MCP: Nebula as a server.** `nebula mcp serve` speaks the Model Context Protocol, so any MCP-capable AI app can use your phone: list, read, search, write, edit, rename, move and trash files inside folders you allow, run Nebula commands, and discover commands with `nebula_help`. Safety: an allow-list of folders (`mcp allow`), secrets always off limits (ssh/gpg keys, tokens, Nebula's own credentials, `.env`), symlink and `../` escapes refused, every change asks you with a dialog on the phone (`mcp mode ask`, default; `readonly` and `trusted` available), no way to ask means no, delete is the recoverable Trash, and every call is logged (`mcp log`). `nebula mcp client` prints ready-made setup for Claude Code, Claude Desktop (over SSH) and others.
+- **MCP: Nebula as a client.** `mcp add <name> <command>` registers another MCP server; `ant` and Jarvis can list and call its tools (they ask before calling).
+- **New developer commands:** `ci` (GitHub Actions status, `ci why` shows the failed step, annotations and error lines from the log, `rerun`, `watch`, `run <workflow>`, `ask`), `pr` (`pr new` pushes your branch and opens a pull request with an AI-written title and description; `describe`, `checks`), `release` (`release 1.4.0` checks the tree, writes notes from your commits, asks you to type `release`, tags, pushes and creates the GitHub release; `--dry-run`).
+- **Packaging:** the `.deb` now recommends python, git, yt-dlp, ffmpeg, neovim and ripgrep (suggests mpv, nodejs, clang) so a plain `pkg install nebula` brings what the apps need, and leaves out the screenshots to stay small.
+- Tests: `tools/test_mcp.py` (23 safety and protocol checks) and `tools/test_devops.py` (16 checks) run in the core suite.
+
 ## 0.12.0
 - **Back to the CLI.** Removed the full-screen apps (file manager, monitor, player, tile launcher, ASCII backdrops, GUI-first startup, and the dashboards inside `repo`/`gitx`/`fire`/`project`). Nebula opens straight into the shell as before; `sysinfo` and `play` are the classic commands again. Everything is still in git history (tag `v0.11.0-gui`).
 - **Kept:** `jarvis` (voice agent) with a new face: by default a face made of falling green streaks on a retro monitor, or rotating HUD rings (`f` switches, `jarvis --face hud`; `palette ocean` gives the blue look). `svn` still saves media from links and now asks its steps in the plain terminal (same engine and flags). All dev commands (`repo`, `gitx`, `fire`, `accounts`, `project`) keep working as commands; a bare `gitx` tells you what to do next.

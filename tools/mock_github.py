@@ -59,6 +59,30 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, repo)
             if m == "DELETE":
                 del REPOS[name]; return self.send(204)
+        if rest.startswith("/actions/runs") and m == "GET" and rest == "/actions/runs":
+            return self.send(200, {"workflow_runs": [
+                {"id": 101, "name": "ci", "head_sha": "abc1234def5678", "head_branch": "main", "event": "push", "status": "completed", "conclusion": "failure", "display_title": "Add feature", "created_at": "2026-11-30T10:00:00Z", "html_url": "https://github.com/mockuser/hello/actions/runs/101"},
+                {"id": 100, "name": "ci", "head_sha": "0000111122223333", "head_branch": "main", "event": "push", "status": "completed", "conclusion": "success", "display_title": "Init", "created_at": "2026-11-29T10:00:00Z", "html_url": "https://github.com/mockuser/hello/actions/runs/100"}]})
+        mm = re.match(r"^/actions/runs/(\d+)/jobs$", rest)
+        if mm:
+            return self.send(200, {"jobs": [{"id": 9001, "name": "checks", "conclusion": "failure", "steps": [
+                {"number": 1, "name": "checkout", "conclusion": "success"}, {"number": 2, "name": "run tests", "conclusion": "failure"}, {"number": 3, "name": "deploy", "conclusion": "skipped"}]}]})
+        if re.match(r"^/actions/runs/\d+/rerun-failed-jobs$", rest) and m == "POST":
+            return self.send(201, {})
+        if re.match(r"^/actions/workflows/[^/]+/dispatches$", rest) and m == "POST":
+            return self.send(204)
+        if rest == "/check-runs/9001/annotations":
+            return self.send(200, [{"annotation_level": "failure", "title": "test failed", "message": "test_login: expected 200 got 500"}])
+        if rest == "/actions/jobs/9001/logs":
+            out = b"2026-11-30T10:00:01Z ##[group]Run tests\n2026-11-30T10:00:02Z FAILED test_login - assert 500 == 200\n2026-11-30T10:00:03Z ##[error]Process completed with exit code 1.\n"
+            self.send_response(200); self.send_header("Content-Type", "text/plain"); self.send_header("Content-Length", str(len(out))); self.end_headers(); self.wfile.write(out); return
+        if rest == "/pulls" and m == "POST":
+            b = self.body(); PRS.setdefault(name, []).append(dict(number=8, title=b["title"], state="open", user={"login": "mockuser"}, head={"ref": b["head"]}, base={"ref": b["base"]}, body=b.get("body", ""), draft=b.get("draft", False)))
+            return self.send(201, {"number": 8, "html_url": "https://github.com/mockuser/%s/pull/8" % name})
+        if rest == "/releases" and m == "POST":
+            b = self.body(); return self.send(201, {"html_url": "https://github.com/mockuser/%s/releases/tag/%s" % (name, b["tag_name"]), "tag_name": b["tag_name"], "body": b.get("body", "")})
+        if re.match(r"^/commits/[0-9a-f]+/check-runs$", rest):
+            return self.send(200, {"check_runs": [{"name": "ci / checks", "status": "completed", "conclusion": "failure"}, {"name": "lint", "status": "completed", "conclusion": "success"}]})
         if rest == "/branches":
             return self.send(200, [{"name": "main", "protected": True}, {"name": "feat", "protected": False}])
         if rest == "/pulls" and m == "GET":

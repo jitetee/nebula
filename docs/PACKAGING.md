@@ -137,3 +137,10 @@ maintained, and must build with their scripts. Read their *CONTRIBUTING* and *pa
 | `Depends: X but it is not installable` | A name in `Depends:` isn't a Termux package. Edit `packaging/build-deb.sh`. |
 | Installed but `nebula: command not found` | The `/usr/bin/nebula` link is missing: reinstall, or `ln -sf $PREFIX/opt/nebula/bin/nebula $PREFIX/bin/nebula`. |
 | Permission denied on `opt/nebula/data` | `chmod 700 $PREFIX/opt/nebula $PREFIX/opt/nebula/data` (postinst does this). |
+
+
+## Releasing with Nebula itself (0.13+)
+`release 0.13.0 --dry-run` shows the plan and notes; `release 0.13.0` tags `v0.13.0`, pushes it and creates the GitHub release. The tag starts
+`.github/workflows/release.yml`, which builds the `.deb` and refreshes the APT repo. Check a failed run with `ci why`.
+The `.deb` recommends python, git, yt-dlp, ffmpeg, neovim and ripgrep, and suggests mpv, nodejs and clang; low-end devices can install with
+`apt install --no-install-recommends nebula` for just the shell core.

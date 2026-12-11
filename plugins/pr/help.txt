@@ -1,0 +1,6 @@
+@pr|Dev|[new/describe/checks]|Open a pull request with an AI-written title and description
+  pr new [--base main] [--draft] [--yes]   pushes your branch if needed, writes the title and description from your commits and diff, shows them, asks, then opens the PR
+  pr describe            only print the AI-written title and description (nothing is pushed or opened)
+  pr checks [number]     the checks on a pull request (or on your current branch's PR)
+  Needs a GitHub token (repo login) and a branch other than the base. With no AI set up it falls back to your commit messages.
+  Example: pr new --draft

@@ -13,7 +13,7 @@ import urllib.request
 from . import store
 
 READ_ONLY = {"read_file", "list_dir", "search", "glob", "http_get", "skill_list", "skill_get", "summarize_text"}
-WRITE_OR_EXEC = {"write_file", "edit_file", "apply_patch", "mkdir", "delete_path", "bash", "run_code", "git", "trash_path", "move_path", "nebula", "open_app"}
+WRITE_OR_EXEC = {"write_file", "edit_file", "apply_patch", "mkdir", "delete_path", "bash", "run_code", "git", "trash_path", "move_path", "nebula", "open_app", "mcp"}
 # Nebula commands that only read or show things (no confirmation needed)
 NEBULA_SAFE = {"about", "help", "battery", "ip", "weather", "sysinfo", "news", "joke", "fact", "define", "crypto", "calc", "notes", "check", "doctor", "apps", "bible", "history"}
 HOOKS = {}   # a GUI (like Jarvis) can register "open_app" here to open full-screen apps itself
@@ -76,6 +76,8 @@ def is_read_only_call(name, args):
     if name == "nebula":
         a = (args or {}).get("args") or []
         return bool(a) and a[0] in NEBULA_SAFE
+    if name == "mcp":
+        return not (args or {}).get("tool")           # listing a server's tools is read-only; calling one asks
     return False
 
 
@@ -110,6 +112,8 @@ TOOL_SCHEMAS = [
      "parameters": {"type": "object", "properties": {"src": {"type": "string"}, "dst": {"type": "string"}, "overwrite": {"type": "boolean"}}, "required": ["src", "dst"]}},
     {"name": "nebula", "description": "Run a Nebula command and return its output, e.g. args=[\"battery\"], [\"weather\",\"nairobi\"], [\"ip\"], [\"svn\",\"<link>\",\"-a\"], [\"ai\",\"status\"]. Not for full-screen apps: use open_app.",
      "parameters": {"type": "object", "properties": {"args": {"type": "array", "items": {"type": "string"}}}, "required": ["args"]}},
+    {"name": "mcp", "description": "Use an MCP server the user added with `nebula mcp add`. Omit tool to list that server's tools; otherwise call tool with arguments (an object).",
+     "parameters": {"type": "object", "properties": {"server": {"type": "string"}, "tool": {"type": "string"}, "arguments": {"type": "object"}}, "required": ["server"]}},
     {"name": "open_app", "description": "Run an interactive Nebula command for the user in their terminal: svn (save media from a link), repo, gitx, fire, accounts, project. Optional args (a link, a branch).",
      "parameters": {"type": "object", "properties": {"name": {"type": "string"}, "args": {"type": "string"}}, "required": ["name"]}},
     {"name": "bash", "description": "Run a shell command. Returns combined stdout+stderr and exit code.",
@@ -303,6 +307,9 @@ def execute(name, args, cfg=None):
         r = subprocess.run(["bash", os.path.join(home, "bin", "nebula")] + args, capture_output=True, text=True, timeout=90, env=env, stdin=subprocess.DEVNULL)
         out = ((r.stdout or "") + (r.stderr or "")).strip()
         return (out[:6000] or "(no output)") + ("" if r.returncode == 0 else "\n[exit %d]" % r.returncode)
+    if name == "mcp":
+        from nebula_core import mcp as _mcp
+        return _mcp.use_server(a["server"], a.get("tool"), a.get("arguments") or {})
     if name == "open_app":
         app = (a.get("name") or "").strip()
         if app not in ("svn", "repo", "gitx", "fire", "accounts", "project"):
@@ -426,6 +433,8 @@ def summarize_args(name, a):
         return "%s  →  %s" % (a.get("src"), a.get("dst"))
     if name == "nebula":
         return "nebula " + " ".join(str(x) for x in (a.get("args") or []))
+    if name == "mcp":
+        return "%s %s %s" % (a.get("server"), a.get("tool") or "(list tools)", json.dumps(a.get("arguments") or {})[:60])
     if name == "open_app":
         return "%s %s" % (a.get("name"), a.get("args") or "")
     if name in ("delete_path", "trash_path", "mkdir", "glob", "http_get", "skill_get"):

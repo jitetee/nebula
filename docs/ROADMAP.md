@@ -1,6 +1,9 @@
 # Roadmap
 
-## Next: Nebula and MCP (Model Context Protocol)
+## Done in 0.13: Nebula and MCP (stdio server + client, see docs/MCP.md)
+Still to do: an HTTP/SSE transport with a token, and exposing Ant skills as MCP prompts.
+
+## (original plan)
 Goal: let any AI that speaks MCP use your phone's files and Nebula's tools, and let Nebula's own agents use any MCP tool.
 It is possible on Termux: MCP is JSON-RPC 2.0, so a small server needs only Python's standard library.
 

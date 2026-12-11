@@ -1,0 +1,5 @@
+@release|Dev|<version> [--dry-run/--pre/--draft/--yes]|Tag and publish a GitHub release with notes written from your commits
+  release 1.4.0          checks the tree is clean, lists what changed since the last tag, writes the notes (AI if available), asks you to type "release", then tags v1.4.0, pushes it and creates the GitHub release
+  release 1.4.0 --dry-run    show the plan and the notes only
+  Pushing the tag also starts any workflow triggered by tags (Nebula's own release workflow builds the .deb that way).
+  Example: release 0.13.0 --dry-run

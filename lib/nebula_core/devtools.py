@@ -8,6 +8,7 @@ import os
 import shutil
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from . import paths
@@ -90,6 +91,31 @@ def gh(method, path, body=None, tok=None, want_headers=False):
         if e.code == 403 and "rate limit" in msg.lower():
             hint = "GitHub rate limit reached. Try again later."
         raise GitHubError(e.code, hint)
+    except (urllib.error.URLError, OSError) as e:
+        raise GitHubError(0, "No connection to GitHub (%s)" % getattr(e, "reason", e))
+
+
+class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlparse(newurl).netloc != urllib.parse.urlparse(req.full_url).netloc:
+            new.headers.pop("Authorization", None)
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
+def gh_text(path, tok=None, limit=400000):
+    """GET text from GitHub (e.g. a job's log). The token is dropped when GitHub redirects to its storage host."""
+    t = tok or token()[0]
+    if not t:
+        raise GitHubError(401, "Not logged in to GitHub. Run:  repo login")
+    url = path if path.startswith("http") else api_base() + path
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + t, "Accept": "application/vnd.github+json", "User-Agent": "nebula-devtools"})
+    try:
+        with urllib.request.build_opener(_NoAuthOnRedirect).open(req, timeout=30) as r:
+            return r.read(limit).decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        raise GitHubError(e.code, "GitHub said %d for the log (logs need the Actions read permission)" % e.code)
     except (urllib.error.URLError, OSError) as e:
         raise GitHubError(0, "No connection to GitHub (%s)" % getattr(e, "reason", e))
 

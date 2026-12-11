@@ -6,7 +6,7 @@
 
 ### The AI-powered terminal helper for Termux
 
-[![Version](https://img.shields.io/badge/version-0.12.0-8A2BE2)](docs/CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.13.0-8A2BE2)](docs/CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/platform-Termux%20(Android%207%2B)-3DDC84)](https://termux.dev)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -84,7 +84,9 @@ nebula install yt-dlp -v     nebula install log          nebula uninstall cmatri
 
 **Jarvis, the voice agent:** `jarvis` shows an animated face (a face made of falling green streaks on a retro monitor, or rotating HUD rings; `f` switches) and does things for you: edit, search, rename, move and trash files, run phone commands, open `svn` and the dev tools. It speaks with your Nebula voice, listens with Termux:API, shows every step it takes, and asks before anything risky (deleting only ever moves to the recoverable Trash). Press `:` to run a Nebula command directly. Nebula itself is a plain CLI again: it opens straight into the shell.
 
-**For developers:** `repo` (GitHub: create, edit, make public/private, archive, delete with a typed-name safety, branches, PRs, issues), `gitx` (interactive git with an advisor, secret detection, safe merge check and force-push), `fire` (Firebase: login check, what changed, guarded deploy of hosting, functions and rules), `accounts` (every login at a glance), `project` (ask your repo: what next, review, merge?, deploy?). Ideas for more: `docs/UI_IDEAS.md`.
+**Let any AI use your phone (MCP):** `nebula mcp serve` makes Nebula an MCP server, so Claude Code, Claude Desktop, Cursor and other MCP apps can read, search, edit, rename and trash files in the folders you allow, and run Nebula commands. Every change shows a dialog on your phone for your OK (Termux:API); secrets (ssh keys, tokens, `.env`) are never reachable; delete only moves to the Trash; every call is logged. Setup: `nebula mcp client`. Details: `docs/MCP.md`. Nebula can also use other MCP servers (`mcp add`).
+
+**For developers:** `repo` (GitHub: create, edit, make public/private, archive, delete with a typed-name safety, branches, PRs, issues), `gitx` (interactive git with an advisor, secret detection, safe merge check and force-push), `fire` (Firebase: login check, what changed, guarded deploy of hosting, functions and rules), `accounts` (every login at a glance), `project` (ask your repo: what next, review, merge?, deploy?), `ci` (GitHub Actions: which step failed and why, re-run, watch), `pr` (open a pull request with an AI-written description), `release` (tag and publish with notes from your commits). Ideas for more: `docs/UI_IDEAS.md`.
 
 **Master manual:** `docs/Nebula-Master-Manual.pdf` covers every command, app, plugin and setting (rebuild it any time with `python3 tools/make-manual.py`).
 

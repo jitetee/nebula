@@ -19,6 +19,7 @@ nebula/
 ├── lib/nebula_core/          # shared Python layer: paths, help registry, AI backend (ant, jtlearn, plugins import it)
 ├── apps/gui/                 # nebula_gui: jarvis (voice agent + animated face) and svn (media saver)
 ├── lib/nebula_core/face.py   # Jarvis faces (zola streaks, hud rings, monitor); speech.py (speak/listen); tui.py (curses helpers for Jarvis)
+├── lib/nebula_core/mcp.py    # MCP server + client (docs/MCP.md); lib/mcp.sh is the command
 ├── lib/registry.sh           # merges assets/help.txt + plugin help.txt: the ONE command registry
 ├── lib/plugins.sh            # plugin loader + `nebula plugin`; lib/check.sh = `nebula check` (consistency rules)
 ├── plugins/                  # bundled plugins (yours live in $NEBULA_CFG/plugins); see docs/PLUGINS.md

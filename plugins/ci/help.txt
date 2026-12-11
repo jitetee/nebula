@@ -1,0 +1,8 @@
+@ci|Dev|[status/why/rerun/watch/run/ask]|GitHub Actions at a glance: which runs failed, which step, the log, re-run, watch
+  ci                     the latest runs of this repo (✔ passed, ✖ failed, … running); exit code 1 if the newest one failed
+  ci why [run]           the failed job and step, the error lines from its log and GitHub's annotations, in plain words
+  ci ask                 asks the AI what went wrong and how to fix it (uses your chosen backend)
+  ci rerun [run]         re-run only the failed jobs               ci watch [--timeout 900]   wait for the newest run to finish
+  ci run <workflow.yml> [--ref main]   start a workflow that has workflow_dispatch (e.g. a manual full test suite)
+  Needs a GitHub token with Actions permission (repo login). Works in any folder whose origin is on GitHub, or pass --repo owner/name.
+  Example: ci why

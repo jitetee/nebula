@@ -14,7 +14,7 @@ rm -rf "$STAGE"; mkdir -p "$APP" "$STAGE/$PREFIX_REL/bin" "$STAGE/DEBIAN" "$OUT"
 
 # 1. the app (never data/, git files, CI or packaging)
 ( cd "$ROOT" && tar --exclude=./data --exclude=./.git --exclude=./.github --exclude=./dist \
-      --exclude=./packaging -cf - . ) | ( cd "$APP" && tar -xf - )
+      --exclude=./packaging --exclude=./docs/screenshots -cf - . ) | ( cd "$APP" && tar -xf - )
 find "$APP" -type d -exec chmod 755 {} +
 find "$APP" -type f -exec chmod 644 {} +
 chmod 755 "$APP/bin/nebula" "$APP"/lib/*.sh "$APP"/install/*.sh "$APP/motd/init.sh" "$APP"/motd/motd.d/* 2>/dev/null || true
@@ -30,7 +30,8 @@ Architecture: all
 Maintainer: ${NEBULA_MAINTAINER:-jitetee <jitetee@users.noreply.github.com>}
 Installed-Size: $SIZE
 Depends: bash, zsh, curl, tar, gawk, jq, ncurses-utils, coreutils, findutils, grep, sed
-Recommends: tgpt, termux-api, openssl-tool
+Recommends: python, git, tgpt, termux-api, openssl-tool, yt-dlp, ffmpeg, neovim, ripgrep
+Suggests: mpv, nodejs, clang
 Homepage: https://github.com/jitetee/nebula
 Section: utils
 Priority: optional

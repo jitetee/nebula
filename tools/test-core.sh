@@ -10,6 +10,10 @@ t() { local name=$1; shift; if "$@" >"$T/out" 2>&1; then pass=$((pass+1)); print
 has() { grep -q -- "$1" "$T/out"; }
 N() { bash "$H/bin/nebula" "$@"; }
 
+echo "mcp + devops (fast, local mocks)"
+t "MCP server: protocol and safety" python3 "$H/tools/test_mcp.py"
+t "ci / pr / release" python3 "$H/tools/test_devops.py"
+
 echo "consistency"
 t "nebula check is clean"            bash "$H/lib/check.sh"
 

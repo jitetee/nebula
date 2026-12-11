@@ -351,3 +351,13 @@
   Voice uses your Nebula voice (Piper/espeak/Termux TTS). Same AI, tools and sessions as `ant` (continue with: ant -c). Also reachable as `agent`.
   Needs an AI: ai setup   (voice input: pkg install termux-api and the Termux:API app)
   Example: jarvis "move everything in Downloads that ends in .pdf to Documents"
+@mcp|Dev|[serve/status/allow/mode/client/add]|Let any AI app (MCP) use your phone's folders and Nebula's tools, with your approval
+  mcp status             what is allowed and in which mode          mcp client   how to connect Claude Code, Claude Desktop, Cursor …
+  mcp allow <folder>     let the AI work inside a folder (default: ~/storage)         mcp deny <folder>   take it away
+  mcp mode ask           every change shows a dialog on your phone and needs your OK (default; needs Termux:API)
+  mcp mode readonly      the AI can look but never change anything          mcp mode trusted + mcp trust <folder>   no dialog for that folder
+  mcp serve              speak MCP on stdin/stdout (the AI app starts this for you)
+  mcp log [n]            everything the AI did or was refused       mcp tools   the tools it can use
+  Always off limits: ssh/gpg keys, tokens, Nebula's own credentials, .env files. "Delete" only moves to the Trash (recoverable).
+  Use other MCP servers from ant and Jarvis:  mcp add <name> <command> [args]  ·  mcp servers  ·  mcp call <name> <tool> '{json}'
+  Example: mcp allow ~/projects

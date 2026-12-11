@@ -417,8 +417,13 @@ def main():
                   ["`gitx`", "Interactive git: advisor (what to do next), secret and large-file detection, AI commit messages, safe push, merge conflict prediction that never touches your files, force-push with lease and typed branch name"],
                   ["`fire`", "Firebase: login check, what changed per target, guarded deploy of hosting, functions and rules (rules need typed confirmation), preview channels"],
                   ["`accounts`", "One checklist of every login: git identity, GitHub (token type, scopes, expiry), Firebase, AI, Copilot, SSH, Termux"],
-                  ["`project`", "Ask your project: next steps, review uncommitted changes, should I merge a branch?, is it safe to deploy?, explain the repo"]], [W * 0.16, W * 0.84], mono0=True),
+                  ["`project`", "Ask your project: next steps, review uncommitted changes, should I merge a branch?, is it safe to deploy?, explain the repo"],
+                  ["`ci`", "GitHub Actions: latest runs, which step failed and why (annotations + log), re-run failed jobs, watch, start a workflow"],
+                  ["`pr`", "Open a pull request: pushes your branch, writes the title and description from your commits and diff, asks, opens it"],
+                  ["`release`", "Tag and publish a GitHub release with notes from your commits (typed confirmation, --dry-run)"]], [W * 0.16, W * 0.84], mono0=True),
            Paragraph("Ideas for more UI and plugins: docs/UI_IDEAS.md", S["small"])]
+
+    st += [Paragraph("MCP: let any AI use your phone", S["H2"])] + md(re.sub(r"^# .*\n", "", open(os.path.join(HOME, "docs", "MCP.md"), encoding="utf-8").read(), count=1))
 
     # Neovim
     nv = os.path.join(HOME, "assets", "nvim", "lua", "nebula")
@@ -506,6 +511,7 @@ def main():
                   ["`tools/test-core.sh`", "help everywhere, plugins, one AI backend, palette, Neovim help (29 tests)"],
                   ["`tools/gallery.py --check`", "key screens fit a phone: no broken boxes at 56 and 40 columns"],
                   ["`tools/make-font.py`", "rebuilds Nebula Mono with the Nebula icons and UI symbols"],
+                  ["`tools/test_mcp.py`, `tools/test_devops.py`", "MCP safety and protocol (23 checks); ci, pr and release against mocks (16 checks)"],
                   ["`tools/make-manual.py`", "rebuilds this manual from the code"]], [W * 0.36, W * 0.64], mono0=True),
            PageBreak()]
     st += [Paragraph("Changelog", S["H1"])] + md(re.sub(r"^# .*\n", "", open(os.path.join(HOME, "docs", "CHANGELOG.md"), encoding="utf-8").read(), count=1)) + [PageBreak()]
